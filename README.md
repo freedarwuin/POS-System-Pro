@@ -172,7 +172,9 @@ extension=mysqli
 extension=curl
 ```
 
-Configure también un archivo CA:
+Descargue el [paquete actualizado de certificados CA `cacert.pem`](https://curl.se/ca/cacert.pem) y guárdelo en `C:\AppServ\Apache24\conf\cacert.pem`.
+
+Configure PHP para utilizar ese archivo en `C:\AppServ\php\php.ini`:
 
 ```ini
 curl.cainfo="C:/AppServ/Apache24/conf/cacert.pem"
@@ -227,7 +229,7 @@ sudo systemctl restart apache2
 sudo systemctl restart mariadb
 ```
 
-El archivo `instalador.sh` incluido descarga la rama `main`; no lo use si necesita instalar específicamente `feature/licencias-supabase` hasta modificar `BRANCH="main"` a `BRANCH="feature/licencias-supabase"` y revisar sus credenciales predeterminadas.
+El archivo `instalador.sh` incluido descarga la rama `main`; no lo use si necesita instalar específicamente `feature/licencias-supabase` hasta modificar `BRANCH="main"` a `BRANCH="feature/licencias-supabase"`.
 
 ## Configuración de licencias con Supabase
 
@@ -269,7 +271,7 @@ No use:
 ```text
 SUPABASE_SERVICE_ROLE_KEY
 SUPABASE_SECRET_KEY
-sb_secret_* 
+sb_secret_*
 ```
 
 ## Crear licencias anuales
