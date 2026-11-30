@@ -1,62 +1,107 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
   <defs>
-    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101A35"/><stop offset="1" stop-color="#172B52"/></linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27D3B0"/><stop offset="1" stop-color="#49A8FF"/></linearGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#071126" flood-opacity=".28"/></filter>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#101A35"/>
+      <stop offset="1" stop-color="#172B52"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#27D3B0"/>
+      <stop offset="1" stop-color="#49A8FF"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#071126" flood-opacity=".28"/>
+    </filter>
   </defs>
+
   <rect width="1080" height="1350" fill="url(#background)"/>
   <circle cx="1000" cy="145" r="220" fill="#2879B8" opacity=".12"/>
   <circle cx="80" cy="870" r="230" fill="#20C8A2" opacity=".08"/>
+
   <rect x="72" y="58" width="64" height="64" rx="18" fill="url(#accent)"/>
   <path d="M91 77h26v8H99v8h16v8H99v10h-8z" fill="#fff"/>
   <text x="154" y="99" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="29" font-weight="700">POS SYSTEM PRO</text>
   <text x="154" y="126" fill="#AFC2E2" font-family="Arial, sans-serif" font-size="16" letter-spacing="2">GESTIÓN PARA TU NEGOCIO</text>
-  <text x="72" y="225" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="58" font-weight="800"><tspan x="72" dy="0">Todo tu negocio,</tspan><tspan x="72" dy="68">bajo control.</tspan></text>
-  <rect x="74" y="326" width="118" height="7" rx="4" fill="url(#accent)"/>
-  <text x="72" y="378" fill="#D6E2F5" font-family="Arial, sans-serif" font-size="25"><tspan x="72" dy="0">Sistema de punto de venta para gestionar</tspan><tspan x="72" dy="37">las operaciones de tu empresa desde un solo lugar.</tspan></text>
+
+  <text x="72" y="218" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="56" font-weight="800">
+    <tspan x="72" dy="0">Prueba antes de decidir.</tspan>
+  </text>
+  <text x="72" y="271" fill="#D6E2F5" font-family="Arial, sans-serif" font-size="24">Elige la opción que mejor se adapte a tu negocio.</text>
+  <rect x="74" y="298" width="118" height="7" rx="4" fill="url(#accent)"/>
 
   <g filter="url(#shadow)">
-    <rect x="72" y="455" width="936" height="282" rx="24" fill="#FFFFFF"/>
-    <rect x="72" y="455" width="936" height="56" rx="24" fill="#F2F6FC"/>
-    <path d="M72 487v24h936v-24" fill="#F2F6FC"/>
-    <circle cx="104" cy="483" r="7" fill="#FF7D79"/><circle cx="128" cy="483" r="7" fill="#FFC65A"/><circle cx="152" cy="483" r="7" fill="#35C99A"/>
-    <text x="190" y="490" fill="#54647D" font-family="Arial, sans-serif" font-size="17" font-weight="700">PANEL DE CONTROL</text>
-    <rect x="102" y="538" width="276" height="154" rx="16" fill="#F5F8FC"/>
-    <text x="126" y="574" fill="#62718A" font-family="Arial, sans-serif" font-size="17">VENTAS</text>
-    <text x="126" y="625" fill="#152442" font-family="Arial, sans-serif" font-size="30" font-weight="700">En tiempo real</text>
-    <rect x="126" y="647" width="200" height="9" rx="4" fill="#D9E5F3"/><rect x="126" y="647" width="142" height="9" rx="4" fill="#27D3B0"/>
-    <rect x="402" y="538" width="276" height="154" rx="16" fill="#F5F8FC"/>
-    <text x="426" y="574" fill="#62718A" font-family="Arial, sans-serif" font-size="17">INVENTARIO</text>
-    <rect x="428" y="598" width="224" height="14" rx="7" fill="#D9E5F3"/><rect x="428" y="598" width="154" height="14" rx="7" fill="#49A8FF"/>
-    <rect x="428" y="628" width="190" height="10" rx="5" fill="#E4EBF5"/><rect x="428" y="650" width="212" height="10" rx="5" fill="#E4EBF5"/>
-    <rect x="702" y="538" width="276" height="154" rx="16" fill="#F5F8FC"/>
-    <text x="726" y="574" fill="#62718A" font-family="Arial, sans-serif" font-size="17">OPERACIÓN</text>
-    <circle cx="762" cy="633" r="26" fill="#E2F8F3"/><path d="M750 633l8 8 17-19" fill="none" stroke="#20B995" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="805" y="628" fill="#152442" font-family="Arial, sans-serif" font-size="19" font-weight="700">Simple y segura</text>
-    <text x="805" y="654" fill="#62718A" font-family="Arial, sans-serif" font-size="15">Controla tu negocio</text>
+    <rect x="72" y="342" width="936" height="270" rx="24" fill="#FFFFFF"/>
+
+    <rect x="72" y="342" width="936" height="58" rx="24" fill="#F2F6FC"/>
+    <rect x="72" y="377" width="936" height="23" fill="#F2F6FC"/>
+    <text x="105" y="377" fill="#54647D" font-family="Arial, sans-serif" font-size="19" font-weight="800">PLAN DEMOSTRACIÓN</text>
+
+    <text x="105" y="470" fill="#152442" font-family="Arial, sans-serif" font-size="66" font-weight="800">$60</text>
+    <text x="105" y="512" fill="#62718A" font-family="Arial, sans-serif" font-size="19">Instalación piloto para probar el sistema</text>
+
+    <line x1="505" y1="430" x2="505" y2="584" stroke="#DCE5F1" stroke-width="2"/>
+
+    <g fill="#152442" font-family="Arial, sans-serif" font-size="20">
+      <circle cx="548" cy="444" r="8" fill="#27D3B0"/>
+      <text x="570" y="451">Activación demo por 15 días</text>
+
+      <circle cx="548" cy="484" r="8" fill="#27D3B0"/>
+      <text x="570" y="491">Configuración básica en una PC</text>
+
+      <circle cx="548" cy="524" r="8" fill="#27D3B0"/>
+      <text x="570" y="531">Ideal para conocer el funcionamiento</text>
+
+      <circle cx="548" cy="564" r="8" fill="#27D3B0"/>
+      <text x="570" y="571">Formateo y extras cotizados aparte</text>
+    </g>
   </g>
 
-  <text x="72" y="805" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="31" font-weight="700">Administra tus áreas clave</text>
-  <g font-family="Arial, sans-serif">
-    <rect x="72" y="830" width="450" height="68" rx="16" fill="#FFFFFF" opacity=".09"/><circle cx="111" cy="864" r="19" fill="#27D3B0"/><path d="M102 864h18M111 855v18" stroke="#10213F" stroke-width="3" stroke-linecap="round"/><text x="148" y="871" fill="#FFFFFF" font-size="21" font-weight="700">Ventas y facturación</text>
-    <rect x="558" y="830" width="450" height="68" rx="16" fill="#FFFFFF" opacity=".09"/><circle cx="597" cy="864" r="19" fill="#49A8FF"/><path d="M587 859h20v14h-20zM592 855h10" fill="none" stroke="#10213F" stroke-width="3" stroke-linejoin="round"/><text x="634" y="871" fill="#FFFFFF" font-size="21" font-weight="700">Inventario y productos</text>
-    <rect x="72" y="914" width="450" height="68" rx="16" fill="#FFFFFF" opacity=".09"/><circle cx="111" cy="948" r="19" fill="#FFC65A"/><circle cx="111" cy="942" r="6" fill="none" stroke="#10213F" stroke-width="3"/><path d="M100 960c2-9 20-9 22 0" fill="none" stroke="#10213F" stroke-width="3"/><text x="148" y="955" fill="#FFFFFF" font-size="21" font-weight="700">Clientes y proveedores</text>
-    <rect x="558" y="914" width="450" height="68" rx="16" fill="#FFFFFF" opacity=".09"/><circle cx="597" cy="948" r="19" fill="#A891FF"/><path d="M587 959v-21h20v21M592 944h10M592 950h10" fill="none" stroke="#10213F" stroke-width="3" stroke-linejoin="round"/><text x="634" y="955" fill="#FFFFFF" font-size="21" font-weight="700">Caja y reportes</text>
+  <g filter="url(#shadow)">
+    <rect x="72" y="640" width="936" height="330" rx="24" fill="#FFFFFF"/>
+
+    <rect x="72" y="640" width="936" height="58" rx="24" fill="url(#accent)"/>
+    <rect x="72" y="675" width="936" height="23" fill="#49A8FF"/>
+    <text x="105" y="675" fill="#09233A" font-family="Arial, sans-serif" font-size="19" font-weight="800">PLAN COMPLETO · RECOMENDADO</text>
+
+    <text x="105" y="775" fill="#152442" font-family="Arial, sans-serif" font-size="58" font-weight="800">$200</text>
+    <text x="105" y="815" fill="#62718A" font-family="Arial, sans-serif" font-size="19">Implementación profesional</text>
+
+    <line x1="505" y1="728" x2="505" y2="946" stroke="#DCE5F1" stroke-width="2"/>
+
+    <g fill="#152442" font-family="Arial, sans-serif" font-size="20">
+      <circle cx="548" cy="742" r="8" fill="#49A8FF"/>
+      <text x="570" y="749">Instalación y configuración completa</text>
+
+      <circle cx="548" cy="782" r="8" fill="#49A8FF"/>
+      <text x="570" y="789">Preparación de equipos y programas</text>
+
+      <circle cx="548" cy="822" r="8" fill="#49A8FF"/>
+      <text x="570" y="829">Licencia anual activa: $50</text>
+
+      <circle cx="548" cy="862" r="8" fill="#49A8FF"/>
+      <text x="570" y="869">Sistema completo por un año</text>
+
+      <circle cx="548" cy="902" r="8" fill="#49A8FF"/>
+      <text x="570" y="909">Formateo cotizado según el equipo</text>
+    </g>
+
+    <rect x="105" y="847" width="318" height="78" rx="16" fill="#EEF6FF"/>
+    <text x="125" y="880" fill="#45627D" font-family="Arial, sans-serif" font-size="17">Si ya probaste el plan de $60,</text>
+    <text x="125" y="906" fill="#152442" font-family="Arial, sans-serif" font-size="18" font-weight="800">puede descontarse al implementar.</text>
   </g>
 
-  <rect x="72" y="1010" width="936" height="184" rx="26" fill="url(#accent)"/>
-  <text x="112" y="1052" fill="#09233A" font-family="Arial, sans-serif" font-size="18" font-weight="700" letter-spacing="1">INSTALACIÓN DEL SISTEMA</text>
-  <text x="112" y="1112" fill="#09233A" font-family="Arial, sans-serif" font-size="52" font-weight="800">$200</text>
-  <text x="112" y="1154" fill="#103951" font-family="Arial, sans-serif" font-size="18">Pago único de instalación</text>
-  <path d="M448 1035v132" stroke="#0B5262" stroke-opacity=".3" stroke-width="2"/>
-  <text x="484" y="1052" fill="#09233A" font-family="Arial, sans-serif" font-size="18" font-weight="800" letter-spacing="1">LICENCIA DEL SISTEMA</text>
-  <text x="484" y="1090" fill="#103951" font-family="Arial, sans-serif" font-size="19" font-weight="700">Incluye activación demo por 15 días</text>
-  <text x="484" y="1132" fill="#09233A" font-family="Arial, sans-serif" font-size="28" font-weight="800">Licencia anual: $50</text>
-  <text x="484" y="1164" fill="#103951" font-family="Arial, sans-serif" font-size="17">Sistema completo por un año</text>
+  <rect x="72" y="998" width="936" height="210" rx="26" fill="#FFFFFF" opacity=".09"/>
+  <text x="105" y="1045" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="22" font-weight="800">¿QUIERES PROBAR EL SISTEMA?</text>
 
-  <rect x="72" y="1212" width="936" height="92" rx="22" fill="#FFFFFF" opacity=".09"/>
-  <text x="105" y="1267" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="20" font-weight="700">ESCRÍBEME POR WHATSAPP</text>
-  <text x="590" y="1250" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="20" font-weight="700">+58 412 9056224</text>
-  <text x="590" y="1282" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="20" font-weight="700">+58 414 2231178</text>
-  <text x="72" y="1332" fill="#AFC2E2" font-family="Arial, sans-serif" font-size="16">POS SYSTEM PRO · Sistema de punto de venta en PHP y MySQL</text>
+  <text x="105" y="1093" fill="#27D3B0" font-family="Arial, sans-serif" font-size="21" font-weight="800">Demostración sin compromiso: $60</text>
+  <text x="105" y="1131" fill="#D6E2F5" font-family="Arial, sans-serif" font-size="20">Incluye activación demo gratuita por 15 días.</text>
+
+  <text x="105" y="1172" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="18">Después puedes adquirir el plan completo por $200 + $50/año.</text>
+
+  <rect x="72" y="1232" width="936" height="92" rx="22" fill="#FFFFFF"/>
+  <text x="105" y="1270" fill="#152442" font-family="Arial, sans-serif" font-size="18" font-weight="800">ESCRÍBEME POR WHATSAPP</text>
+  <text x="105" y="1298" fill="#62718A" font-family="Arial, sans-serif" font-size="17">Solicita una demostración o cotización personalizada.</text>
+  <text x="590" y="1270" fill="#152442" font-family="Arial, sans-serif" font-size="20" font-weight="800">+58 412 9056224</text>
+  <text x="590" y="1300" fill="#152442" font-family="Arial, sans-serif" font-size="20" font-weight="800">+58 414 2231178</text>
+
+  <text x="72" y="1334" fill="#AFC2E2" font-family="Arial, sans-serif" font-size="15">POS SYSTEM PRO · PHP · MySQL · Supabase</text>
 </svg>
