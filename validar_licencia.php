@@ -48,7 +48,6 @@ if ($esSolicitudActivacion) {
 $bloqueado = false;
 $mensajeError = '';
 $licenciaActual = null;
-$installation = null;
 
 try {
     $installation = posLicenseInstallationId($conexion);
@@ -72,19 +71,7 @@ try {
     $mensajeError = 'No se pudo verificar la licencia en línea. Revise la conexión a Internet y la configuración del servicio de licencias.';
 }
 
-// En Configuración, ofrecer la activación únicamente durante el periodo demo.
-// La licencia anual activa no debe mostrar el formulario ni el UUID de activación.
 $paginaActual = basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '');
-if (!$bloqueado && $paginaActual === 'configuracion.php'
-    && is_array($licenciaActual) && posLicenseType($licenciaActual) === 'demo') {
-    ob_start(static function ($html) use ($installation, $licenciaActual) {
-        ob_start();
-        require __DIR__ . '/supabase/license_activation_panel.php';
-        $panel = ob_get_clean();
-        return str_replace('</main>', $panel . '</main>', $html);
-    });
-}
-
 if ($bloqueado && $paginaActual !== 'licencia_bloqueada.php') {
     header('Location: licencia_bloqueada.php?msj=' . urlencode($mensajeError));
     exit();
