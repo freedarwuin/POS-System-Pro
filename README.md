@@ -6,6 +6,17 @@ POS System Pro es una aplicación web de punto de venta desarrollada en PHP y My
 > Licencias remotas: **Supabase**  
 > Base operativa: **MySQL/MariaDB**
 
+## Activación gratuita
+
+El sistema ofrece una activación demo gratuita por 15 días para cada instalación. Esta prueba permite comprobar el funcionamiento del POS antes de adquirir una licencia anual.
+
+- La primera consulta crea una licencia demo de 15 días.
+- La demo vencida no se reinicia.
+- Después de vencer, se necesita una licencia anual válida para continuar.
+- La licencia anual se vincula al UUID persistente de la instalación y solo puede activarse una vez en esa instalación.
+
+Para activar una licencia anual manualmente desde Supabase, consulta [`docs/activacion-manual-licencia.md`](docs/activacion-manual-licencia.md).
+
 ## Índice
 
 - [Requisitos](#requisitos)
@@ -146,7 +157,7 @@ http://localhost/POS-System-Pro/
 Consulte la guía detallada en [`supabase/README.md`](supabase/README.md). El proceso mínimo es:
 
 1. Ejecutar `supabase/licensing.sql` en el SQL Editor.
-2. Obtener la URL del proyecto y una clave publishable desde Supabase.
+2. Obtener la URL del proyecto y una clave publicable desde Supabase.
 3. Definir ambas variables fuera del directorio público.
 4. Reiniciar Apache.
 
@@ -185,9 +196,9 @@ Verifique cURL y MySQL desde PHP:
 
 ```php
 <?php
-echo extension_loaded('mysqli') ? 'mysqli: OK' : 'mysqli: FALTA';
+echo extension_loaded('mysqli') ? 'mysqli: OK' : 'mysqli: FALLA';
 echo PHP_EOL;
-echo extension_loaded('curl') ? 'curl: OK' : 'curl: FALTA';
+echo extension_loaded('curl') ? 'curl: OK' : 'curl: FALLA';
 echo PHP_EOL;
 ```
 
@@ -240,7 +251,7 @@ No configure la clave secreta de Supabase en `conexion.php`, JavaScript, HTML ni
 
 ### Variables admitidas
 
-Preferida:
+Preferido:
 
 ```text
 SUPABASE_URL
@@ -258,7 +269,7 @@ No use:
 ```text
 SUPABASE_SERVICE_ROLE_KEY
 SUPABASE_SECRET_KEY
-sb_secret_*
+sb_secret_* 
 ```
 
 ## Crear licencias anuales
@@ -296,7 +307,7 @@ VALUES (
 );
 ```
 
-Compruebe que quedó registrada:
+Comprueba que quedó registrada:
 
 ```sql
 SELECT key_hash, is_active, activated_by, activated_at
@@ -304,7 +315,7 @@ FROM public.pos_license_keys
 ORDER BY created_at DESC;
 ```
 
-No confirme las claves originales en Git ni las muestre en capturas o documentación.
+No confirme las claves originales en Git ni las muestras en capturas o documentación.
 
 ## Activar una licencia
 
@@ -454,7 +465,7 @@ Compruebe:
 - el certificado CA está configurado;
 - Apache fue reiniciado después de cambiar variables.
 
-### Falta la clave publishable
+### Falta la clave publicable
 
 PHP rechazará una configuración incompleta. Revise el entorno de Apache/PHP antes de ocultar el problema modificando el cliente.
 
@@ -464,7 +475,7 @@ El cliente de licencias rechaza `sb_secret_*`, `service_role` y claves secretas.
 
 ### La clave ya fue utilizada
 
-Una clave de licencia queda vinculada a un UUID. No se puede usar desde otra instalación. Solicite una clave nueva al administrador.
+Una clave de licencia queda vinculada a un UUID. No puede usarse desde otra instalación. Solicite una clave nueva al administrador.
 
 ### Licencia vencida
 
