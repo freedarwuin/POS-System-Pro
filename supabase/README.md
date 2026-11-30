@@ -24,11 +24,9 @@ La demo **no se activa ingresando una clave ni pulsando un botón**. Se crea aut
 
 Si la instalación ya existe, Supabase conserva su tipo, estado y vencimiento; no crea una demo nueva. Al vencer, el estado devuelto pasa a `expired` y se debe activar una licencia anual para continuar.
 
-## Cómo verificar la activación
+### Ver la demo generada en Supabase
 
-### Verificar el UUID local
-
-En la base de datos MySQL/MariaDB del POS, consulta el identificador de instalación:
+1. Obtén el UUID local desde MySQL/MariaDB:
 
 ```sql
 SELECT id, servidor_id, estado, fecha_vencimiento, ultimo_uso
@@ -37,31 +35,211 @@ ORDER BY id
 LIMIT 1;
 ```
 
-`servidor_id` debe contener un UUID. Si el registro aún no existe, el cliente de licencias lo crea durante la validación.
-
-### Verificar el registro remoto en Supabase
-
-En **Supabase → SQL Editor**, busca el UUID de la instalación. Sustituye el valor de ejemplo por el `servidor_id` obtenido arriba:
+2. Abre **Supabase → SQL Editor** y sustituye el UUID de ejemplo por `servidor_id`:
 
 ```sql
-SELECT installation_id, license_type, status, started_at, expires_at, updated_at
+SELECT
+    installation_id,
+    license_type,
+    status,
+    started_at,
+    expires_at,
+    updated_at
 FROM public.pos_installations
 WHERE installation_id = '00000000-0000-4000-8000-000000000000';
 ```
 
-Para una demo recién creada, `license_type` debe ser `demo`, `status` debe ser `active` y `expires_at` debe corresponder a 15 días después de su creación. Para una licencia anual, `license_type` debe ser `annual`.
+Una demo recién creada debe mostrar:
 
-### Consultar el estado efectivo
+- `license_type = demo`
+- `status = active`
+- `started_at` con la fecha y hora de la primera consulta
+- `expires_at` aproximadamente 15 días después de `started_at`
 
-La RPC devuelve el estado y los días restantes. Ejecutarla también crea la demo si ese UUID aún no existe; úsala teniendo en cuenta ese efecto:
+Para consultar por todas las demos existentes:
 
 ```sql
-SELECT public.pos_license_status('00000000-0000-4000-8000-000000000000'::uuid);
+SELECT
+    installation_id,
+    status,
+    started_at,
+    expires_at,
+    updated_at
+FROM public.pos_installations
+WHERE license_type = 'demo'
+ORDER BY started_at DESC;
 ```
 
-La respuesta incluye `status` (`active`, `expired` o `suspended`), `license_type`, `expires_at` y `remaining_days`. Si el servicio está funcionando, el POS sincroniza el resultado en el registro local `licencia`: estado `Activo` cuando la respuesta es `active`, `Bloqueado` cuando está suspendida y `Expirado` cuando venció.
+Si una demo venció, `expires_at` será anterior a la fecha actual. El estado efectivo puede consultarse con:
 
-Si no aparece el registro remoto, revisa que el POS esté consultando el proyecto correcto, que `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` estén configuradas en el entorno de PHP y que el servidor pueda conectarse por HTTPS a Supabase. No publiques claves secretas ni uses `service_role` en PHP.
+```sql
+SELECT public.pos_license_status(
+    '00000000-0000-4000-8000-000000000000'::uuid
+);
+```
+
+Esta consulta también crea la demo si el UUID todavía no existe. Una vez creado el registro, llamarla nuevamente no reinicia los 15 días.
+
+## Verificar el UUID local
+
+En la base de datos MySQL/MariaDB del POS:
+
+```sql
+SELECT id, servidor_id, estado, fecha_vencimiento, ultimo_uso
+FROM licencia
+ORDER BY id
+LIMIT 1;
+```
+
+`servidor_id` debe contener un UUID válido. Si el registro aún no existe, el cliente de licencias lo crea durante la validación.
+
+## Cómo generar una licencia anual de 1 año
+
+La clave anual es una clave aleatoria de un solo uso. El proceso genera la clave original una sola vez y guarda únicamente su hash SHA-256 en Supabase. El cliente recibe la clave original por un canal privado y nunca la almacena como texto en `pos_license_keys`.
+
+### 1. Obtener o confirmar el UUID del cliente
+
+Solicita al cliente su UUID registrado en MySQL:
+
+```sql
+SELECT servidor_id
+FROM licencia
+ORDER BY id
+LIMIT 1;
+```
+
+También puedes pedirle que la aplicación muestre el identificador remoto. No generes licencias usando el nombre de la computadora, el nombre de usuario o el dominio; usa el UUID persistente.
+
+### 2. Generar una clave segura
+
+Genera una clave aleatoria con al menos 32 caracteres y hasta 256 caracteres. Desde PowerShell:
+
+```powershell
+-join ((65..90) + (97..122) + (48..57) | Get-Random -Count 48 | ForEach-Object {[char]$_})
+```
+
+Esto genera una clave de 48 caracteres. También puedes usar un gestor de contraseñas o cualquier generador criptográficamente seguro. Guarda temporalmente la clave original para entregarla una sola vez al cliente.
+
+### 3. Calcular el hash en Supabase
+
+El esquema aplica las mismas reglas que `pos_activate_annual_license`: convierte la clave a mayúsculas y calcula SHA-256. Sustituye `CLAVE_GENERADA` por la clave original sin guardar el valor en comentarios, capturas o tablas adicionales:
+
+```sql
+SELECT encode(
+    extensions.digest(
+        upper(trim('CLAVE_GENERADA')),
+        'sha256'
+    ),
+    'hex'
+) AS key_hash;
+```
+
+Ejemplo conceptual: si el resultado es `9f86d081884c7d659a2feaa0c55ad015a3bf...`, registra ese hash.
+
+### 4. Registrar la clave disponible
+
+Inserta solamente el hash obtenido:
+
+```sql
+INSERT INTO public.pos_license_keys (
+    key_hash,
+    is_active
+)
+VALUES (
+    'PEGAR_AQUI_EL_HASH_DE_64_CARACTERES_HEXADECIMALES',
+    true
+)
+ON CONFLICT (key_hash) DO NOTHING;
+```
+
+Verifica que la clave quedó disponible:
+
+```sql
+SELECT
+    key_hash,
+    is_active,
+    activated_by,
+    activated_at,
+    created_at
+FROM public.pos_license_keys
+ORDER BY created_at DESC;
+```
+
+Antes de activarla, una clave disponible debe mostrar:
+
+- `is_active = true`
+- `activated_by = NULL`
+- `activated_at = NULL`
+
+No selecciones ni exportes la clave original desde Supabase, porque no se almacena allí.
+
+### 5. Entregar la clave al cliente
+
+Entrega la clave original por un canal privado al administrador o usuario autorizado del POS. La clave debe ingresarse exactamente igual que fue generada. Aunque el sistema elimina espacios externos y la convierte internamente a mayúsculas para comparar el hash, no compartas ni publiques la clave.
+
+### 6. Activar la licencia desde el POS
+
+El cliente envía al POS:
+
+- El UUID persistente de `licencia.servidor_id`.
+- La clave anual entregada por el administrador.
+
+El POS llama internamente a:
+
+```sql
+SELECT public.pos_activate_annual_license(
+    '00000000-0000-4000-8000-000000000000'::uuid,
+    'CLAVE_ANUAL_ENTREGADA'
+);
+```
+
+En un uso real no ejecutes esta RPC desde SQL Editor si puedes hacerlo desde la pantalla de activación del POS, ya que debes usar la clave original exactamente una vez y mantenerla fuera de registros compartidos.
+
+### 7. Verificar que la licencia quedó activa
+
+Consulta el registro de la instalación:
+
+```sql
+SELECT
+    installation_id,
+    license_type,
+    status,
+    started_at,
+    expires_at,
+    updated_at
+FROM public.pos_installations
+WHERE installation_id = '00000000-0000-4000-8000-000000000000';
+```
+
+Una activación anual correcta debe mostrar:
+
+- `license_type = annual`
+- `status = active`
+- `expires_at` alrededor de un año después de la activación o vencimiento anterior
+- `updated_at` con la fecha de activación
+
+Comprueba también qué clave fue consumida y a qué UUID quedó ligada:
+
+```sql
+SELECT
+    key_hash,
+    is_active,
+    activated_by,
+    activated_at,
+    created_at
+FROM public.pos_license_keys
+WHERE activated_by = '00000000-0000-4000-8000-000000000000'
+ORDER BY activated_at DESC;
+```
+
+Si `activated_by` es el UUID del cliente y `activated_at` tiene una fecha, la clave fue consumida correctamente.
+
+### Reglas de vigencia anual
+
+- Si la instalación tenía una demo vigente o una licencia anual vigente, Supabase suma un año desde el vencimiento existente.
+- Si la licencia ya venció, Supabase comienza un año desde la fecha actual.
+- Una clave usada por una instalación no puede activarse en otro UUID.
+- La misma clave puede consultarse nuevamente por el UUID que la activó y seguirá devolviendo el estado activo mientras no haya vencido.
 
 ## Configuración en Apache (AppServ)
 
@@ -82,7 +260,7 @@ Para que PHP/cURL valide el certificado TLS de Supabase, descarga un paquete act
 C:\AppServ\Apache24\conf\cacert.pem
 ```
 
-En el `php.ini` que utiliza Apache, configura la ruta absoluta al archivo (ajústala si lo guardaste en otra ubicación):
+En el `php.ini` que utiliza Apache, configura la ruta absoluta al archivo:
 
 ```ini
 curl.cainfo = "C:\AppServ\Apache24\conf\cacert.pem"
@@ -114,25 +292,17 @@ flowchart TD
     L --> M
     M -->|No| N[Continuar con la demo o gestionar renovación]
     M -->|Sí| O[Administrador genera una clave aleatoria]
-    O --> P[Guardar en Supabase solo el hash SHA-256]
-    P --> Q[Entregar la clave original por canal privado]
-    Q --> R[Ingresar la clave en el flujo de activación del POS]
-    R --> S[Llamar pos_activate_annual_license con UUID y clave]
-    S --> T{¿Clave válida y no usada en otra instalación?}
-    T -->|No| U[Informar que la clave no es válida o ya fue usada]
-    T -->|Sí| V[Activar licencia anual y vincular clave al UUID]
-    V --> W[Devolver estado y vencimiento actualizados]
-    W --> X[POS habilitado con licencia anual]
+    O --> P[Calcular hash SHA-256 de la clave]
+    P --> Q[Guardar únicamente el hash en Supabase]
+    Q --> R[Entregar la clave original por canal privado]
+    R --> S[Ingresar la clave en el flujo de activación del POS]
+    S --> T[Llamar pos_activate_annual_license con UUID y clave]
+    T --> U{¿Clave válida y no usada en otra instalación?}
+    U -->|No| V[Informar clave inválida o ya utilizada]
+    U -->|Sí| W[Activar licencia anual y vincular clave al UUID]
+    W --> X[Devolver estado y vencimiento actualizados]
+    X --> Y[POS habilitado con licencia anual]
 ```
-
-### Detalle de la activación anual
-
-1. Un administrador genera una clave de activación y registra en `public.pos_license_keys` su hash SHA-256, no la clave original. El esquema y las funciones están en [`licensing.sql`](licensing.sql).
-2. La clave original se entrega al cliente por un canal privado.
-3. En la instalación correspondiente, se envían el UUID persistente y la clave a la RPC `pos_activate_annual_license`.
-4. Supabase calcula el hash de la clave y verifica que exista y esté activa. Una clave ligada a otro UUID no puede reutilizarse en otra instalación.
-5. Si la clave es válida, Supabase cambia el tipo a `annual`, activa la licencia y la vincula al UUID. La vigencia se extiende un año desde el vencimiento actual si todavía está vigente; si ya venció, comienza desde la fecha actual.
-6. El POS vuelve a consultar o sincroniza el estado remoto y debe mostrar la licencia anual activa y su vencimiento.
 
 ## Requisitos
 
@@ -151,7 +321,7 @@ Realiza estos pasos para cada instalación desde cero. No reutilices una clave d
 3. Descarga `cacert.pem`, configúralo en el `php.ini` cargado por Apache y reinicia el servicio, según la sección **Certificados HTTPS para cURL**.
 4. Confirma que PHP tiene habilitados `mysqli` y `curl`, y que el servidor puede hacer solicitudes HTTPS al proyecto Supabase.
 5. Instala o actualiza el POS con los archivos de integración de licencias y conserva la base de datos local existente.
-6. Inicia el POS para que realice la primera consulta de estado. Esa consulta registra la demo automáticamente; verifica el resultado siguiendo la sección anterior.
-7. Para pasar a anual, genera y registra una clave en Supabase, y actívala desde el flujo de activación del POS.
+6. Inicia el POS para que realice la primera consulta de estado. Esa consulta registra la demo automáticamente; verifica el resultado siguiendo la sección **Ver la demo generada en Supabase**.
+7. Para generar una licencia anual, sigue la sección **Cómo generar una licencia anual de 1 año** y entrega la clave original al cliente por un canal privado.
 
-Como referencia, [` .env.example`](.env.example) muestra los nombres de las variables. En AppServ se utiliza `SetEnv` en `httpd.conf` como se indica arriba; no guardes valores sensibles en archivos públicos del repositorio.
+Como referencia, [`.env.example`](.env.example) muestra los nombres de las variables. En AppServ se utiliza `SetEnv` en `httpd.conf` como se indica arriba; no guardes valores sensibles en archivos públicos del repositorio.
