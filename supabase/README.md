@@ -63,6 +63,34 @@ La respuesta incluye `status` (`active`, `expired` o `suspended`), `license_type
 
 Si no aparece el registro remoto, revisa que el POS esté consultando el proyecto correcto, que `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` estén configuradas en el entorno de PHP y que el servidor pueda conectarse por HTTPS a Supabase. No publiques claves secretas ni uses `service_role` en PHP.
 
+## Configuración en Apache (AppServ)
+
+En esta instalación, las variables de Supabase se agregan en el archivo `httpd.conf` de Apache mediante `SetEnv`. Abre el archivo de configuración activo de Apache, agrega estas líneas dentro de la configuración del servidor (fuera de cualquier bloque `<Directory>`):
+
+```apache
+SetEnv SUPABASE_URL "https://rjvlflraaslbgkggtyhn.supabase.co"
+SetEnv SUPABASE_PUBLISHABLE_KEY "sb_publishable_SRBWUzww-2-jINLn5h6K4Q_TOaRaSfN"
+```
+
+Guarda el archivo y reinicia Apache para que los cambios surtan efecto. PHP lee estas variables con `getenv()`. La clave `publishable` puede usarse desde la aplicación; no reemplazarla por una clave `secret` ni `service_role`.
+
+### Certificados HTTPS para cURL
+
+Para que PHP/cURL valide el certificado TLS de Supabase, descarga un paquete actualizado de certificados raíz CA (por ejemplo, el bundle `cacert.pem` de cURL) y guárdalo en el servidor. En AppServ se puede utilizar esta ruta:
+
+```text
+C:\AppServ\Apache24\conf\cacert.pem
+```
+
+En el `php.ini` que utiliza Apache, configura la ruta absoluta al archivo (ajústala si lo guardaste en otra ubicación):
+
+```ini
+curl.cainfo = "C:\AppServ\Apache24\conf\cacert.pem"
+openssl.cafile = "C:\AppServ\Apache24\conf\cacert.pem"
+```
+
+Guarda los cambios y reinicia Apache. Confirma que el archivo existe y que la cuenta que ejecuta Apache puede leerlo. No desactives la verificación TLS (`CURLOPT_SSL_VERIFYPEER`/`CURLOPT_SSL_VERIFYHOST`) para resolver errores de certificado.
+
 ## Flujo de activación de la licencia
 
 ```mermaid
@@ -111,16 +139,19 @@ flowchart TD
 - Proyecto Supabase con acceso a **Project Settings → API** y **SQL Editor**.
 - PHP 7.3+ con extensiones `mysqli` y `curl` activas.
 - MySQL 5.7+ o MariaDB compatible y Apache.
-- Conexión HTTPS saliente desde PHP hacia `https://TU-PROYECTO.supabase.co`.
-- Certificados raíz CA configurados para cURL/OpenSSL. En AppServ, verifica la configuración de certificados CA de PHP/cURL.
+- Conexión HTTPS saliente desde PHP hacia el proyecto Supabase.
+- Bundle de certificados raíz CA configurado para cURL/OpenSSL.
 
 ## Instalación nueva completa
 
 Realiza estos pasos para cada instalación desde cero. No reutilices una clave de activación entre instalaciones.
 
 1. Crea el proyecto Supabase y ejecuta una sola vez el script [`licensing.sql`](licensing.sql) en **SQL Editor**.
-2. En el entorno del servidor PHP/Apache, configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`. Usa [` .env.example`](.env.example) como referencia; no coloques secretos en archivos públicos ni en el repositorio.
-3. Confirma que PHP tiene habilitados `mysqli` y `curl`, y que el servidor puede hacer solicitudes HTTPS al proyecto Supabase.
-4. Instala o actualiza el POS con los archivos de integración de licencias y conserva la base de datos local existente.
-5. Inicia el POS para que realice la primera consulta de estado. Esa consulta registra la demo automáticamente; verifica el resultado siguiendo la sección anterior.
-6. Para pasar a anual, genera y registra una clave en Supabase, y actívala desde el flujo de activación del POS.
+2. Configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en `httpd.conf` usando la sección **Configuración en Apache (AppServ)**.
+3. Descarga `cacert.pem`, configúralo en el `php.ini` cargado por Apache y reinicia el servicio, según la sección **Certificados HTTPS para cURL**.
+4. Confirma que PHP tiene habilitados `mysqli` y `curl`, y que el servidor puede hacer solicitudes HTTPS al proyecto Supabase.
+5. Instala o actualiza el POS con los archivos de integración de licencias y conserva la base de datos local existente.
+6. Inicia el POS para que realice la primera consulta de estado. Esa consulta registra la demo automáticamente; verifica el resultado siguiendo la sección anterior.
+7. Para pasar a anual, genera y registra una clave en Supabase, y actívala desde el flujo de activación del POS.
+
+Como referencia, [` .env.example`](.env.example) muestra los nombres de las variables. En AppServ se utiliza `SetEnv` en `httpd.conf` como se indica arriba; no guardes valores sensibles en archivos públicos del repositorio.
