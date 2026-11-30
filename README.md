@@ -1,172 +1,520 @@
-# POS-System-Pro
+# POS System Pro
 
-<p align="center">
-  <img src="assets/pos-system-pro-logo.svg" alt="Logo de POS SystemPro" width="100%">
-</p>
+POS System Pro es una aplicación web de punto de venta desarrollada en PHP y MySQL. Permite administrar ventas, inventario, facturación, proveedores, créditos, caja, usuarios y reportes.
 
-**POS-System-Pro** es una plataforma web de punto de venta desarrollada en PHP y MySQL. Permite gestionar ventas, inventario, facturación, proveedores, créditos, caja, usuarios y reportes desde una interfaz adaptable.
+> Versión estable registrada: **1.1.7**  
+> Licencias remotas: **Supabase**  
+> Base operativa: **MySQL/MariaDB**
 
-> Versión estable actual: **1.1.7**  
-> Última actualización registrada: **27/11/2026**
+## Índice
 
-[![PHP](https://img.shields.io/badge/PHP-7.3%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/) [![MySQL](https://img.shields.io/badge/MySQL-5.7%2B-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/) [![Supabase](https://img.shields.io/badge/Supabase-licencias-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
+- [Requisitos](#requisitos)
+- [Instalación completa desde cero](#instalación-completa-desde-cero)
+- [Instalación en Windows con AppServ](#instalación-en-windows-con-appserv)
+- [Instalación en Raspberry Pi OS o Debian](#instalación-en-raspberry-pi-os-o-debian)
+- [Configuración de licencias con Supabase](#configuración-de-licencias-con-supabase)
+- [Crear licencias anuales](#crear-licencias-anuales)
+- [Activar una licencia](#activar-una-licencia)
+- [Comprobación de la instalación](#comprobación-de-la-instalación)
+- [Comprobación de licencias](#comprobación-de-licencias)
+- [Solución de problemas](#solución-de-problemas)
+- [Seguridad y respaldos](#seguridad-y-respaldos)
 
-## Características
+## Requisitos
 
-- Inicio de sesión con usuarios y roles.
-- Control de permisos por módulo.
-- Punto de venta para escritorio y dispositivos móviles.
-- Ventas en efectivo, dólares, Pago Móvil, Punto de Venta, Cashea, BioPago y otros métodos configurables.
-- Ventas a crédito y registro de abonos.
-- Apertura y cierre de caja por turno.
-- Gestión de productos, departamentos, proveedores y existencias.
-- Productos por unidad, granel o paquete.
-- Control de stock y registro de movimientos.
-- Compras a proveedores y facturas proveedor.
-- Facturación, tickets e impresión de comprobantes.
-- Clientes de crédito, límites de crédito y seguimiento de deuda.
-- Reportes de ventas, inventario, movimientos y stock bajo.
-- Configuración fiscal: IVA e IGTF.
-- Conversión entre bolívares y dólares mediante tasa configurable.
-- Respaldos SQL, limpieza controlada y actualización integrada.
-- Validación opcional de licencias en Supabase; MySQL/MariaDB continúa siendo la base de datos operativa del POS.
+### Aplicación PHP
 
-## Tecnologías y requisitos
+- PHP 7.3 o posterior
+- Extensión `mysqli`
+- Extensión `curl`
+- Extensiones `zip`, `mbstring` y `gd`
+- Apache 2 o servidor compatible
+- Certificados CA válidos para conexiones HTTPS
 
-- PHP 7.3 o posterior con `mysqli`, `zip`, `mbstring`, `curl` y `gd` habilitados.
-- MySQL 5.7+ o MariaDB compatible.
-- Apache 2 o servidor web compatible.
-- Permisos de escritura sobre los directorios que guardan archivos, respaldos y adjuntos.
-- Conexión HTTPS para operaciones que requieran acceso externo.
-- Navegador web actualizado.
+### Base de datos
 
-Para Raspberry Pi OS o Debian puede utilizarse el instalador incluido:
+- MySQL 5.7+
+- MariaDB compatible
+- phpMyAdmin o cliente MySQL/MariaDB
 
-```bash
-sudo bash instalador.sh
-```
+### Licencias
 
-El instalador requiere ejecución como administrador, `apt-get`, acceso a Internet y permisos sobre Apache y MariaDB.
+- Proyecto Supabase
+- Acceso al SQL Editor
+- Acceso a Project Settings → API
+- HTTPS saliente desde PHP hacia el proyecto Supabase
+- No se debe usar `service_role` ni una clave secreta `sb_secret_*` dentro de PHP
 
-## Instalación manual
+## Instalación completa desde cero
 
-### 1. Obtener el proyecto
+### 1. Obtener el código
+
+Para instalar la rama de licencias:
 
 ```bash
 git clone https://github.com/freedarwuin/POS-System-Pro.git
 cd POS-System-Pro
+git fetch origin
+git switch feature/licencias-supabase
 ```
 
-También puede descargarse la última versión publicada desde https://github.com/freedarwuin/POS-System-Pro/releases.
-Coloque el proyecto en el directorio público correspondiente (por ejemplo, `htdocs/POS-System-Pro` en XAMPP o `/var/www/html/POS-System-Pro` en Apache/Linux).
+La instalación debe conservar estos archivos:
+
+```text
+conexion.php
+puntodeventa.sql
+validar_licencia.php
+licencia_bloqueada.php
+supabase/licensing.sql
+supabase/license_client.php
+supabase/license_display.php
+supabase/.env.example
+supabase/README.md
+```
+
+Si no aparecen, no continúe: no use una copia incompleta del proyecto.
 
 ### 2. Crear la base de datos
 
-Acceda a phpMyAdmin o al cliente MySQL e importe:
+Desde phpMyAdmin o MySQL:
 
 ```sql
-CREATE DATABASE puntodeventa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE puntodeventa
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
 ```
 
-Luego importe `puntodeventa.sql` desde phpMyAdmin o desde una terminal:
+Importe `puntodeventa.sql`:
 
 ```bash
 mysql -u root -p puntodeventa < puntodeventa.sql
 ```
 
-### 3. Configurar la conexión MySQL
+Antes de ejecutar scripts de limpieza o restauración en una instalación existente, cree un respaldo completo.
 
-Configure `conexion.php` con los datos de su instalación. No publique contraseñas reales ni credenciales sensibles.
+### 3. Crear un usuario MySQL limitado
 
-### 4. Configurar Supabase para licencias (opcional)
+Ejecute desde una consola MySQL administrada:
 
-Sigue las instrucciones de [`supabase/README.md`](supabase/README.md): ejecuta `supabase/licensing.sql` en SQL Editor y configura `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` en el entorno privado de PHP/Apache. No uses ni publiques la clave secreta/service-role. Esta integración es para licencias; ventas, inventario, usuarios y los demás datos operativos siguen en MySQL/MariaDB.
+```sql
+CREATE USER 'pos_app'@'localhost'
+IDENTIFIED BY 'CAMBIE_ESTA_CONTRASEÑA';
 
-### 5. Iniciar el sistema
+GRANT ALL PRIVILEGES ON puntodeventa.*
+TO 'pos_app'@'localhost';
 
-Inicie Apache y MySQL y abra `http://localhost/POS-System-Pro/`. El archivo `index.php` redirige a `login.php` cuando no existe una sesión activa.
-
-Para pruebas locales sin Apache:
-
-```bash
-php -S localhost:8000
+FLUSH PRIVILEGES;
 ```
 
-Después abra `http://localhost:8000/`.
+No use la cuenta `root` desde la aplicación.
+
+### 4. Configurar la conexión
+
+Edite `conexion.php`:
+
+```php
+<?php
+$host = "localhost";
+$user = "pos_app";
+$pass = "CAMBIE_ESTA_CONTRASEÑA";
+$db   = "puntodeventa";
+
+$conexion = mysqli_connect($host, $user, $pass, $db);
+
+if (!$conexion) {
+    die("Error de conexión: " . mysqli_connect_error());
+}
+```
+
+No confirme contraseñas reales en Git.
+
+### 5. Configurar los archivos públicos del servidor
+
+Coloque el proyecto dentro de un directorio servido por Apache:
+
+- AppServ/XAMPP: `C:\AppServ\www\POS-System-Pro`
+- Linux: `/var/www/html/POS-System-Pro`
+
+La aplicación podrá abrirse mediante:
+
+```text
+http://localhost/POS-System-Pro/
+```
+
+### 6. Configurar Supabase
+
+Consulte la guía detallada en [`supabase/README.md`](supabase/README.md). El proceso mínimo es:
+
+1. Ejecutar `supabase/licensing.sql` en el SQL Editor.
+2. Obtener la URL del proyecto y una clave publishable desde Supabase.
+3. Definir ambas variables fuera del directorio público.
+4. Reiniciar Apache.
+
+## Instalación en Windows con AppServ
+
+En AppServ, las extensiones PHP deben estar habilitadas en `C:\AppServ\php\php.ini`.
+
+Confirme que existen estas líneas:
+
+```ini
+extension=mysqli
+extension=curl
+```
+
+Configure también un archivo CA:
+
+```ini
+curl.cainfo="C:/AppServ/Apache24/conf/cacert.pem"
+openssl.cafile="C:/AppServ/Apache24/conf/cacert.pem"
+```
+
+Puede configurar las variables de licencias mediante el entorno de Windows o Apache. Ejemplo para `C:\AppServ\Apache24\bin\environment.bat`:
+
+```bat
+set SUPABASE_URL=https://TU-PROYECTO.supabase.co
+set SUPABASE_PUBLISHABLE_KEY=TU_CLAVE_PUBLICABLE
+```
+
+Reinicie Apache:
+
+```bat
+C:\AppServ\Apache24\bin\httpd.exe -k restart
+```
+
+Verifique cURL y MySQL desde PHP:
+
+```php
+<?php
+echo extension_loaded('mysqli') ? 'mysqli: OK' : 'mysqli: FALTA';
+echo PHP_EOL;
+echo extension_loaded('curl') ? 'curl: OK' : 'curl: FALTA';
+echo PHP_EOL;
+```
+
+## Instalación en Raspberry Pi OS o Debian
+
+Instale primero las dependencias:
+
+```bash
+sudo apt update
+sudo apt install apache2 mariadb-server mariadb-client \
+  php libapache2-mod-php php-mysql php-curl php-zip \
+  php-mbstring php-gd unzip ca-certificates
+```
+
+Configure variables de entorno para Apache:
+
+```apache
+SetEnv SUPABASE_URL "https://TU-PROYECTO.supabase.co"
+SetEnv SUPABASE_PUBLISHABLE_KEY "TU_CLAVE_PUBLICABLE"
+```
+
+Reinicie servicios:
+
+```bash
+sudo systemctl restart apache2
+sudo systemctl restart mariadb
+```
+
+El archivo `instalador.sh` incluido descarga la rama `main`; no lo use si necesita instalar específicamente `feature/licencias-supabase` hasta modificar `BRANCH="main"` a `BRANCH="feature/licencias-supabase"` y revisar sus credenciales predeterminadas.
+
+## Configuración de licencias con Supabase
+
+Ejecute una sola vez `supabase/licensing.sql` en el SQL Editor de Supabase. Este script crea:
+
+- `public.pos_installations`
+- `public.pos_license_keys`
+- `public.pos_license_status`
+- `public.pos_activate_annual_license`
+
+El sistema usa estas reglas:
+
+- El UUID se guarda en `licencia.servidor_id` y en Supabase.
+- La primera consulta crea una licencia demo de 15 días.
+- Una demo vencida no se reinicia.
+- Una clave anual solamente puede activarse una vez.
+- Supabase almacena el hash SHA-256 de la clave.
+- Varias computadoras usando el mismo servidor y base de datos cuentan como una instalación.
+
+No configure la clave secreta de Supabase en `conexion.php`, JavaScript, HTML ni archivos dentro de la carpeta pública.
+
+### Variables admitidas
+
+Preferida:
+
+```text
+SUPABASE_URL
+SUPABASE_PUBLISHABLE_KEY
+```
+
+Compatibilidad heredada:
+
+```text
+SUPABASE_ANON_KEY
+```
+
+No use:
+
+```text
+SUPABASE_SERVICE_ROLE_KEY
+SUPABASE_SECRET_KEY
+sb_secret_*
+```
+
+## Crear licencias anuales
+
+Las claves deben generarse fuera del repositorio y enviarse al cliente por un canal privado.
+
+Ejemplo seguro desde PHP:
+
+```bash
+php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
+```
+
+Ejemplo seguro desde OpenSSL:
+
+```bash
+openssl rand -hex 32
+```
+
+Guarde en Supabase únicamente el hash SHA-256 de la clave:
+
+```sql
+INSERT INTO public.pos_license_keys (
+    key_hash,
+    is_active
+)
+VALUES (
+    encode(
+        extensions.digest(
+            upper('REEMPLACE_CON_LA_CLAVE_ORIGINAL'),
+            'sha256'
+        ),
+        'hex'
+    ),
+    true
+);
+```
+
+Compruebe que quedó registrada:
+
+```sql
+SELECT key_hash, is_active, activated_by, activated_at
+FROM public.pos_license_keys
+ORDER BY created_at DESC;
+```
+
+No confirme las claves originales en Git ni las muestre en capturas o documentación.
+
+## Activar una licencia
+
+1. Abra `licencia_bloqueada.php` cuando el POS esté bloqueado.
+2. Copie el UUID mostrado en la pantalla.
+3. Entregue ese UUID al administrador si se requiere soporte.
+4. Pegue la clave anual recibida.
+5. Presione **Reactivar Sistema**.
+
+La activación llama a `pos_activate_annual_license` y:
+
+- vincula la clave al UUID;
+- consume la clave;
+- establece una licencia anual activa;
+- suma un año desde hoy o extiende el vencimiento existente;
+- sincroniza el resultado con MySQL.
+
+La clave anual no puede reutilizarse en otra instalación.
+
+## Comprobación de la instalación
+
+### Comprobar PHP
+
+```bash
+php -m | grep -E 'mysqli|curl|mbstring|zip|gd'
+```
+
+También puede abrir un archivo temporal fuera del repositorio que imprima:
+
+```php
+<?php
+phpinfo();
+```
+
+Elimine ese archivo inmediatamente después de la prueba.
+
+### Comprobar Apache y MySQL
+
+```text
+http://localhost/POS-System-Pro/login.php
+```
+
+Compruebe MySQL:
+
+```sql
+SELECT id, servidor_id, codigo_licencia,
+       fecha_vencimiento, estado, ultimo_uso
+FROM puntodeventa.licencia;
+```
+
+La instalación funciona si:
+
+- `login.php` carga;
+- Apache conecta con MySQL;
+- PHP tiene `mysqli` y `curl`;
+- PHP puede alcanzar la URL HTTPS de Supabase;
+- `servidor_id` contiene un UUID válido.
+
+## Comprobación de licencias
+
+### Comprobar la licencia demo
+
+Después de abrir el POS por primera vez:
+
+```sql
+SELECT id, servidor_id, fecha_vencimiento, estado
+FROM licencia;
+```
+
+Compruebe el mismo registro en Supabase:
+
+```sql
+SELECT
+    installation_id,
+    license_type,
+    status,
+    started_at,
+    expires_at
+FROM public.pos_installations
+ORDER BY started_at DESC;
+```
+
+Resultados esperados:
+
+- `license_type = demo`
+- `status = active`
+- `expires_at` aproximadamente 15 días después de `started_at`
+- El UUID coincide con `licencia.servidor_id`
+
+### Comprobar una licencia anual activada
+
+```sql
+SELECT
+    installation_id,
+    license_type,
+    status,
+    expires_at
+FROM public.pos_installations;
+```
+
+Resultado esperado:
+
+- `license_type = annual`
+- `status = active`
+- `expires_at` aproximadamente un año después de la activación o renovación
+
+En MySQL:
+
+```sql
+SELECT estado, fecha_vencimiento, servidor_id
+FROM licencia;
+```
+
+Resultado esperado:
+
+- `estado = Activo`
+- Fecha de vencimiento sincronizada
+- El mismo UUID registrado en Supabase
+
+Una clave activada debe mostrar `activated_by` y `activated_at`:
+
+```sql
+SELECT key_hash, is_active, activated_by, activated_at
+FROM public.pos_license_keys;
+```
+
+## Solución de problemas
+
+### UUID no disponible
+
+Revise:
+
+- que exista la tabla `licencia`;
+- que `conexion.php` sea accesible;
+- que el usuario MySQL tenga permiso de lectura y escritura;
+- que PHP tenga `mysqli`.
+
+### No fue posible contactar Supabase
+
+Compruebe:
+
+- `SUPABASE_URL` comienza por `https://`;
+- no hay espacios ni barras extras;
+- `SUPABASE_PUBLISHABLE_KEY` está configurada;
+- cURL está habilitado;
+- el servidor tiene salida HTTPS;
+- el certificado CA está configurado;
+- Apache fue reiniciado después de cambiar variables.
+
+### Falta la clave publishable
+
+PHP rechazará una configuración incompleta. Revise el entorno de Apache/PHP antes de ocultar el problema modificando el cliente.
+
+### Se rechaza una clave secreta
+
+El cliente de licencias rechaza `sb_secret_*`, `service_role` y claves secretas. Use únicamente una clave anon/publishable.
+
+### La clave ya fue utilizada
+
+Una clave de licencia queda vinculada a un UUID. No se puede usar desde otra instalación. Solicite una clave nueva al administrador.
+
+### Licencia vencida
+
+La aplicación sincroniza el vencimiento con MySQL y redirige a `licencia_bloqueada.php`. Active una clave anual disponible para renovar.
+
+### Licencia suspendida
+
+Comunique el UUID al administrador y revise el campo `status` en Supabase:
+
+```sql
+SELECT *
+FROM public.pos_installations
+WHERE installation_id = 'PEGUE_EL_UUID_AQUI';
+```
+
+## Seguridad y respaldos
+
+Antes de producción:
+
+- cambie todas las contraseñas predeterminadas;
+- cree usuarios MySQL limitados;
+- no use `root` desde PHP;
+- cambie las credenciales de demostración;
+- mantenga claves de Supabase fuera del repositorio;
+- habilite HTTPS;
+- limite permisos de archivos y directorios;
+- haga respaldos antes de limpiar o restaurar;
+- revise usuarios, auditoría y copias periódicamente;
+- conserve `conexion.php` fuera del control de versiones cuando sea posible.
+
+Scripts incluidos:
+
+- `respaldo_db.php`
+- `limpiar_sistema.php`
+- `limpiar_base_datos.sql`
+- `actualizar_plan_respaldos.sql`
 
 ## Uso principal
 
 1. Inicie sesión con un usuario registrado.
-2. Configure negocio, impuestos, tasa de cambio y métodos de pago.
+2. Configure empresa, impuestos y tasa de cambio.
 3. Cree productos, departamentos y proveedores.
-4. Abra caja y opere desde el punto de venta.
-5. Registre ventas, pagos múltiples, créditos y abonos.
-6. Consulte facturas, movimientos e inventario.
-7. Cierre caja y revise los reportes.
+4. Abra caja y opere el punto de venta.
+5. Registre ventas, pagos, créditos y abonos.
+6. Consulte facturas, inventario y movimientos.
+7. Cierre caja y revise reportes.
 
-## Módulos principales
+## Licencia del repositorio
 
-| Área | Archivos principales |
-|---|---|
-| Acceso | `login.php`, `validar.php`, `logout.php`, `validar_licencia.php` |
-| Punto de venta | `ventas.php`, `ventas_movil.php`, `procesar_venta_multiple.php` |
-| Inventario | `inventario.php`, `guardar_producto.php`, `editar_producto.php`, `eliminar_producto.php`, `operaciones_inventario.php` |
-| Compras | `nueva_compra.php`, `procesar_compra.php`, `procesar_proveedor.php`, `proveedores.php` |
-| Facturas | `facturas.php`, `historial_facturas.php`, `imprimir_factura.php`, `imprimir_ticket.php` |
-| Créditos | `creditos.php`, `historial.php`, `ver_pagos.php`, `imprimir_abono.php` |
-| Caja | `corte.php`, `procesar_apertura.php`, `procesar_turno.php`, `chequear_caja.php` |
-| Reportes | `estadisticas.php`, `reporte_ventas.php`, `reporte_inventario.php`, `resumen_ventas.php` |
-| Usuarios | `gestion_usuarios.php`, `actualizar_permisos.php` |
-| Configuración | `configuracion.php`, `actualizar_config.php`, `actualizar_config_avanzada.php` |
-| Actualizaciones | `comprobar_actualizacion.php`, `actualizar_sistema.php`, `version.json` |
-| Supabase | `supabase/licensing.sql`, `supabase/license_client.php`, `supabase/README.md` |
-| Base de datos | `puntodeventa.sql`, `limpiar_base_datos.sql`, `actualizar_plan_respaldos.sql` |
-
-## Base de datos
-
-`puntodeventa.sql` incluye la estructura inicial y datos de ejemplo o demostración. Compruebe antes de usarlo si esos datos corresponden a un entorno real. La base operativa contiene productos, ventas, facturas, créditos, caja, usuarios, licencia y configuración comercial.
-
-> Antes de instalar en una base existente, cree una copia de seguridad. La limpieza y restauración pueden eliminar información operativa.
-
-## Actualizaciones
-
-La versión instalada se lee desde `version.json`. El actualizador integrado no ejecuta migraciones MySQL automáticamente; revise manualmente los scripts SQL incluidos antes de actualizar.
-
-Antes de actualizar:
-
-1. Cree un respaldo completo de archivos y base de datos.
-2. Verifique la versión y los cambios disponibles.
-3. Conserve `conexion.php` y `.htaccess`.
-4. Revise las migraciones incluidas.
-5. Evite actualizar si existe una base de datos o configuración crítica activa.
-
-## Seguridad
-
-Antes de utilizar el sistema en producción:
-
-- Cambie todas las credenciales predeterminadas y no use contraseñas fijas de instalación.
-- Mantenga `conexion.php` y las variables de entorno fuera del repositorio y del directorio servido públicamente cuando sea posible.
-- Cambie las contraseñas existentes a hashes con `password_hash()` y verifique con `password_verify()`.
-- Valide y sanee todas las entradas del usuario.
-- Habilite HTTPS y permisos mínimos en el servidor.
-- Restrinja las operaciones administrativas a usuarios autorizados.
-- Revise periódicamente usuarios, auditoría y copias de seguridad.
-- Permita escritura únicamente sobre las rutas requeridas por adjuntos y respaldos.
-
-## Respaldo y limpieza
-
-La aplicación incluye respaldos desde `respaldo_db.php`, `limpiar_sistema.php` y el plan de respaldos administrado desde la interfaz. Tome siempre una copia de seguridad antes de ejecutar limpieza o restauración.
-
-## Licencia
-
-Este proyecto no declara actualmente una licencia de software en el repositorio.
-
-## Contribuir
-
-1. Cree un fork del repositorio.
-2. Cree una rama: `git checkout -b feature/nueva-funcionalidad`.
-3. Confirme los cambios con un mensaje descriptivo.
-4. Envíe la rama y abra un Pull Request hacia `main`.
+El repositorio no declara actualmente una licencia de software específica. Revise los términos antes de redistribuir o vender el proyecto.
 
 ## Autor
 
