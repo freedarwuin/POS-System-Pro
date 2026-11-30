@@ -8,6 +8,7 @@ if (!isset($conexion)) {
     require_once __DIR__ . '/conexion.php';
 }
 require_once __DIR__ . '/supabase/license_client.php';
+require_once __DIR__ . '/supabase/license_display.php';
 
 $esSolicitudActivacion = $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['activar_licencia']);
 if ($esSolicitudActivacion) {
@@ -21,6 +22,7 @@ if ($esSolicitudActivacion) {
         ));
 
         if (isset($license['status']) && $license['status'] === 'active') {
+            $license['license_type'] = 'annual';
             posSyncLocalLicense($conexion, $installation, $license);
             echo json_encode(array(
                 'status' => 'success',
@@ -52,6 +54,7 @@ try {
     $licenciaActual = posSupabaseLicenseRpc('pos_license_status', array(
         'p_installation_id' => $installation['installation_id']
     ));
+    $licenciaActual['license_type'] = posLicenseType($licenciaActual);
     posSyncLocalLicense($conexion, $installation, $licenciaActual);
 
     if (!isset($licenciaActual['status']) || $licenciaActual['status'] !== 'active') {
