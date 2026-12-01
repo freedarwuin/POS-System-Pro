@@ -4,6 +4,10 @@
  * Mantiene un aspecto uniforme en todos los módulos que incluyen este archivo.
  */
 $current_page = basename($_SERVER['PHP_SELF'] ?? '');
+$licenseDisplay = null;
+if (isset($licenciaActual) && is_array($licenciaActual) && function_exists('posLicenseDisplay')) {
+    $licenseDisplay = posLicenseDisplay($licenciaActual);
+}
 
 function pos_sidebar_link(string $current_page, array $pages, string $href, string $icon, string $label): void {
     $active = in_array($current_page, $pages, true);
@@ -43,6 +47,15 @@ function pos_sidebar_link(string $current_page, array $pages, string $href, stri
             <span class="pos-sidebar__icon" aria-hidden="true">🚪</span><span>Salir</span>
         </a>
     </nav>
+    <?php if ($licenseDisplay !== null): ?>
+        <section class="pos-license-badge pos-license-badge--<?= htmlspecialchars($licenseDisplay['type'], ENT_QUOTES, 'UTF-8') ?>" aria-label="Estado de licencia">
+            <span class="pos-license-badge__caption">LICENCIA</span>
+            <strong><?= htmlspecialchars($licenseDisplay['label'], ENT_QUOTES, 'UTF-8') ?></strong>
+            <?php if ($licenseDisplay['detail'] !== ''): ?>
+                <span class="pos-license-badge__detail">Vence: <?= htmlspecialchars($licenseDisplay['detail'], ENT_QUOTES, 'UTF-8') ?></span>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
 </aside>
 
 <?php

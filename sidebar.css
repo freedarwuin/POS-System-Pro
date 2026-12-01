@@ -93,6 +93,43 @@
     color: #ff5252;
 }
 
+.pos-license-badge {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 10px 10px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 10px;
+    color: #e2e8f0;
+    font-family: 'Inter', sans-serif;
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.pos-license-badge--demo {
+    background: rgba(245, 158, 11, .12);
+    border-color: rgba(245, 158, 11, .32);
+}
+
+.pos-license-badge--annual {
+    background: rgba(16, 185, 129, .12);
+    border-color: rgba(16, 185, 129, .32);
+}
+
+.pos-license-badge__caption {
+    color: #94a3b8;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: .9px;
+}
+
+.pos-license-badge__detail {
+    color: #94a3b8;
+    font-size: 9px;
+}
+
 .pos-sidebar__toggle {
     position: fixed;
     top: 12px;

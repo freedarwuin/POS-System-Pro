@@ -1,6 +1,7 @@
 <?php
 /**
- * El plan de respaldos ya se muestra directamente en configuracion.php,
- * junto al botón para descargar el SQL. No renderizar un segundo panel.
+ * El recordatorio de respaldos ya se muestra en configuracion.php.
+ * Este punto de inclusión conserva el panel administrativo de licencias
+ * junto a la configuración, sin duplicar la tarjeta de respaldo.
  */
-return;
+require_once __DIR__ . '/licencia_admin_panel.php';
