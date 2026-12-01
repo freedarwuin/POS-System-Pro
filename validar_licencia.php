@@ -72,8 +72,11 @@ try {
 }
 
 $paginaActual = basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '');
-if ($bloqueado && $paginaActual !== 'licencia_bloqueada.php') {
-    header('Location: licencia_bloqueada.php?msj=' . urlencode($mensajeError));
+if ($bloqueado && $paginaActual !== 'licencia_bloqueada.php' && $paginaActual !== 'licencia_suspendida.php') {
+    $paginaBloqueo = isset($licenciaActual['status']) && $licenciaActual['status'] === 'suspended'
+        ? 'licencia_suspendida.php'
+        : 'licencia_bloqueada.php?msj=' . urlencode($mensajeError);
+    header('Location: ' . $paginaBloqueo);
     exit();
 }
 ?>
