@@ -50,6 +50,7 @@ $bloqueado = false;
 $mensajeError = '';
 $licenciaActual = null;
 $perfilCliente = array('company' => '', 'fullname' => '');
+$contratoLicencia = null;
 $paginaActual = basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '');
 $esLogin = ($paginaActual === 'login.php');
 
@@ -61,12 +62,33 @@ try {
     $licenciaActual['license_type'] = posLicenseType($licenciaActual);
     posSyncLocalLicense($conexion, $installation, $licenciaActual);
 
-    // La consulta del perfil es opcional; su fallo no debe afectar el acceso al POS.
     if ($esLogin) {
         try {
             $perfilCliente = posSupabaseCustomerProfile($installation['installation_id']);
         } catch (Throwable $e) {
             error_log('[cliente Supabase] ' . $e->getMessage());
+        }
+
+        $contratoVersion = '1.0';
+        $tipoLicencia = (string) $licenciaActual['license_type'];
+        $licenciaActivaPagada = (
+            isset($licenciaActual['status'])
+            && $licenciaActual['status'] === 'active'
+            && in_array($tipoLicencia, array('annual', 'vip'), true)
+        );
+
+        if ($licenciaActivaPagada) {
+            try {
+                $contratoLicencia = posSupabaseLicenseRpc('pos_contract_acceptance_status', array(
+                    'p_installation_id' => $installation['installation_id'],
+                    'p_contract_version' => $contratoVersion
+                ));
+                $contratoLicencia['accepted'] = !empty($contratoLicencia['accepted']);
+                $contratoLicencia['show'] = !$contratoLicencia['accepted'];
+                $contratoLicencia['version'] = $contratoVersion;
+            } catch (Throwable $e) {
+                error_log('[contrato licencia] ' . $e->getMessage());
+            }
         }
     }
 
@@ -84,7 +106,6 @@ try {
     $mensajeError = 'No se pudo verificar la licencia en línea. Revise la conexión a Internet y la configuración del servicio de licencias.';
 }
 
-// Personaliza la pantalla de login y muestra la invitación solo durante una demo activa.
 $esDemoActiva = is_array($licenciaActual)
     && isset($licenciaActual['status'], $licenciaActual['license_type'])
     && $licenciaActual['status'] === 'active'
@@ -94,14 +115,15 @@ if ($esLogin && ($perfilCliente['company'] !== '' || $perfilCliente['fullname'] 
         'company' => $perfilCliente['company'],
         'fullname' => $perfilCliente['fullname'],
         'demo' => $esDemoActiva,
-        'remainingDays' => isset($licenciaActual['remaining_days']) ? max(0, (int) $licenciaActual['remaining_days']) : null
+        'remainingDays' => isset($licenciaActual['remaining_days']) ? max(0, (int) $licenciaActual['remaining_days']) : null,
+        'contract' => $contratoLicencia
     );
     register_shutdown_function(function () use ($datosLogin) {
         $datosJson = json_encode($datosLogin, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
         if ($datosJson === false) {
             return;
         }
-        echo '<script>(function(){var data=' . $datosJson . ';var logo=document.querySelector(".logo-text");if(!logo){return;}var anchor=logo;if(data.company){var company=document.createElement("div");company.className="company-name";company.textContent=data.company;company.style.cssText="margin:-18px 0 18px;font-size:.95rem;font-weight:600;color:#fff;text-align:center;";anchor.insertAdjacentElement("afterend",company);anchor=company;}if(data.demo){var card=document.createElement("aside");card.className="demo-purchase-invitation";card.setAttribute("role","status");card.style.cssText="margin:-8px 0 22px;padding:14px 16px;border:1px solid rgba(251,191,36,.42);border-radius:14px;background:rgba(120,74,0,.2);color:#fff7d6;text-align:center;line-height:1.55;font-size:.82rem;";var greeting=data.fullname?"¡Hola, "+data.fullname+"! ":"";var days=data.remainingDays===null?"":" Te quedan "+data.remainingDays+(data.remainingDays===1?" día":" días")+" de prueba.";card.textContent=greeting+"Disfruta tu periodo demo."+days+" Adquiere tu licencia para continuar usando POS System Pro. Contacta al proveedor para conocer las opciones.";anchor.insertAdjacentElement("afterend",card);}}());</script>';
+        echo '<script>(function(){var data=' . $datosJson . ';var logo=document.querySelector(".logo-text");if(!logo){return;}var anchor=logo;if(data.company){var company=document.createElement("div");company.className="company-name";company.textContent=data.company;company.style.cssText="margin:-18px 0 18px;font-size:.95rem;font-weight:600;color:#fff;text-align:center;";anchor.insertAdjacentElement("afterend",company);anchor=company;}if(data.demo){var card=document.createElement("aside");card.className="demo-purchase-invitation";card.setAttribute("role","status");card.style.cssText="margin:-8px 0 22px;padding:14px 16px;border:1px solid rgba(251,191,36,.42);border-radius:14px;background:rgba(120,74,0,.2);color:#fff7d6;text-align:center;line-height:1.55;font-size:.82rem;";var greeting=data.fullname?"¡Hola, "+data.fullname+"! ":"";var days=data.remainingDays===null?"":" Te quedan "+data.remainingDays+(data.remainingDays===1?" día":" días")+" de prueba.";card.textContent=greeting+"Disfruta tu periodo demo."+days+" Adquiere tu licencia para continuar usando POS System Pro. Contacta al proveedor para conocer las opciones.";anchor.insertAdjacentElement("afterend",card);}if(data.contract&&data.contract.show){var modal=document.createElement("div");modal.id="license-contract-modal";modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");modal.style.cssText="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.78);backdrop-filter:blur(8px);";var dialog=document.createElement("section");dialog.style.cssText="width:min(560px,100%);max-height:90vh;overflow:auto;border:1px solid rgba(225,29,72,.45);border-radius:22px;background:#111827;color:#fff;padding:28px;text-align:left;box-shadow:0 24px 70px rgba(0,0,0,.55);";var title=document.createElement("h2");title.textContent="Contrato de licencia POS System Pro";title.style.cssText="margin:0 0 14px;font-size:1.35rem;";var name=data.fullname||"Cliente";var company=data.company||"Empresa";var type=String(data.contract.license_type||"").toUpperCase();var expires=data.contract.expires_at?new Date(data.contract.expires_at).toLocaleDateString("es-VE"):"";dialog.innerHTML="";dialog.appendChild(title);var identity=document.createElement("p");identity.innerHTML="<strong>Responsable:</strong> "+name+"<br><strong>Empresa:</strong> "+company+"<br><strong>Tipo de licencia:</strong> "+type+(expires?"<br><strong>Vigencia hasta:</strong> "+expires:"");identity.style.cssText="margin:0 0 16px;color:#d1d5db;line-height:1.8;";dialog.appendChild(identity);var terms=document.createElement("p");terms.textContent="Al aceptar este contrato, el usuario autoriza el uso de POS System Pro durante la vigencia de su licencia y declara haber recibido una licencia personal para su instalación. La licencia incluye actualizaciones gratuitas durante el período contratado. El acceso puede suspenderse al vencer o incumplirse las condiciones de uso.";terms.style.cssText="margin:0 0 18px;color:#d1d5db;line-height:1.7;";dialog.appendChild(terms);var annual=document.createElement("p");annual.innerHTML="<strong>Contrato anual.</strong> El costo anual debe ser confirmado por el proveedor o administrador antes de efectuar el pago.";annual.style.cssText="padding:12px;border-radius:12px;background:rgba(225,29,72,.12);color:#fecdd3;";dialog.appendChild(annual);var button=document.createElement("button");button.type="button";button.textContent="Aceptar contrato";button.style.cssText="width:100%;margin-top:18px;padding:15px;border:0;border-radius:13px;background:#e11d48;color:#fff;font-weight:800;cursor:pointer;";button.addEventListener("click",async function(){button.disabled=true;button.textContent="Registrando aceptación…";try{var response=await fetch("validar_contrato.php",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({contract_version:data.contract.version})});var responseData=await response.json();if(!response.ok||responseData.status!=="accepted"){throw new Error("No registrado");}modal.remove();}catch(error){button.disabled=false;button.textContent="Aceptar contrato";alert("No fue posible registrar la aceptación. Intente nuevamente.");}});dialog.appendChild(button);modal.appendChild(dialog);document.body.appendChild(modal);}document.body.classList.add("contract-ready");}());</script>';
     });
 }
 
