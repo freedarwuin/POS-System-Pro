@@ -100,5 +100,5 @@ $$;
 
 revoke all on function public.pos_accept_license_contract(uuid, text, text, text, text) from public, anon, authenticated;
 revoke all on function public.pos_contract_acceptance_status(uuid, text) from public, anon, authenticated;
-gr‌ant execute on function public.pos_accept_license_contract(uuid, text, text, text, text) to anon;
-gr‌ant execute on function public.pos_contract_acceptance_status(uuid, text) to anon;
+grant execute on function public.pos_accept_license_contract(uuid, text, text, text, text) to anon;
+grant execute on function public.pos_contract_acceptance_status(uuid, text) to anon;
