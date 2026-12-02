@@ -9,6 +9,7 @@ if (!isset($conexion)) {
 }
 require_once __DIR__ . '/supabase/license_client.php';
 require_once __DIR__ . '/supabase/license_display.php';
+require_once __DIR__ . '/supabase/customer_client.php';
 
 $esSolicitudActivacion = $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['activar_licencia']);
 if ($esSolicitudActivacion) {
@@ -48,7 +49,9 @@ if ($esSolicitudActivacion) {
 $bloqueado = false;
 $mensajeError = '';
 $licenciaActual = null;
-$empresaCliente = '';
+$perfilCliente = array('company' => '', 'fullname' => '');
+$paginaActual = basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '');
+$esLogin = ($paginaActual === 'login.php');
 
 try {
     $installation = posLicenseInstallationId($conexion);
@@ -58,11 +61,10 @@ try {
     $licenciaActual['license_type'] = posLicenseType($licenciaActual);
     posSyncLocalLicense($conexion, $installation, $licenciaActual);
 
-    // La consulta del nombre es opcional: un problema de lectura de pos_customers
-    // no debe impedir que el usuario inicie sesión.
-    if (basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '') === 'login.php') {
+    // La consulta del perfil es opcional; su fallo no debe afectar el acceso al POS.
+    if ($esLogin) {
         try {
-            $empresaCliente = posSupabaseCustomerCompany($installation['installation_id']);
+            $perfilCliente = posSupabaseCustomerProfile($installation['installation_id']);
         } catch (Throwable $e) {
             error_log('[cliente Supabase] ' . $e->getMessage());
         }
@@ -82,19 +84,27 @@ try {
     $mensajeError = 'No se pudo verificar la licencia en línea. Revise la conexión a Internet y la configuración del servicio de licencias.';
 }
 
-// Inserta el dato en la vista actual de login sin interferir con el HTML ni
-// el diseño existente de login.php.
-if ($empresaCliente !== '' && basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '') === 'login.php') {
-    register_shutdown_function(function () use ($empresaCliente) {
-        $empresaJson = json_encode($empresaCliente, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
-        if ($empresaJson === false) {
+// Personaliza la pantalla de login y muestra la invitación solo durante una demo activa.
+$esDemoActiva = is_array($licenciaActual)
+    && isset($licenciaActual['status'], $licenciaActual['license_type'])
+    && $licenciaActual['status'] === 'active'
+    && $licenciaActual['license_type'] === 'demo';
+if ($esLogin && ($perfilCliente['company'] !== '' || $perfilCliente['fullname'] !== '' || $esDemoActiva)) {
+    $datosLogin = array(
+        'company' => $perfilCliente['company'],
+        'fullname' => $perfilCliente['fullname'],
+        'demo' => $esDemoActiva,
+        'remainingDays' => isset($licenciaActual['remaining_days']) ? max(0, (int) $licenciaActual['remaining_days']) : null
+    );
+    register_shutdown_function(function () use ($datosLogin) {
+        $datosJson = json_encode($datosLogin, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+        if ($datosJson === false) {
             return;
         }
-        echo '<script>(function(){var logo=document.querySelector(".logo-text");if(!logo){return;}var label=document.createElement("div");label.className="company-name";label.setAttribute("aria-label","Empresa");label.textContent=' . $empresaJson . ';label.style.cssText="margin:-18px 0 22px;font-size:.95rem;font-weight:600;color:#fff;text-align:center;";logo.insertAdjacentElement("afterend",label);}());</script>';
+        echo '<script>(function(){var data=' . $datosJson . ';var logo=document.querySelector(".logo-text");if(!logo){return;}var anchor=logo;if(data.company){var company=document.createElement("div");company.className="company-name";company.textContent=data.company;company.style.cssText="margin:-18px 0 18px;font-size:.95rem;font-weight:600;color:#fff;text-align:center;";anchor.insertAdjacentElement("afterend",company);anchor=company;}if(data.demo){var card=document.createElement("aside");card.className="demo-purchase-invitation";card.setAttribute("role","status");card.style.cssText="margin:-8px 0 22px;padding:14px 16px;border:1px solid rgba(251,191,36,.42);border-radius:14px;background:rgba(120,74,0,.2);color:#fff7d6;text-align:center;line-height:1.55;font-size:.82rem;";var greeting=data.fullname?"¡Hola, "+data.fullname+"! ":"";var days=data.remainingDays===null?"":" Te quedan "+data.remainingDays+(data.remainingDays===1?" día":" días")+" de prueba.";card.textContent=greeting+"Disfruta tu periodo demo."+days+" Adquiere tu licencia para continuar usando POS System Pro. Contacta al proveedor para conocer las opciones.";anchor.insertAdjacentElement("afterend",card);}}());</script>';
     });
 }
 
-$paginaActual = basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '');
 if ($bloqueado && $paginaActual !== 'licencia_bloqueada.php' && $paginaActual !== 'licencia_suspendida.php') {
     $paginaBloqueo = isset($licenciaActual['status']) && $licenciaActual['status'] === 'suspended'
         ? 'licencia_suspendida.php'
