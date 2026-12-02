@@ -33,8 +33,9 @@ function posSupabaseCustomerProfile($installationId)
         throw new RuntimeException('La extensión PHP cURL es necesaria para consultar el cliente.');
     }
 
+    // La columna de nombre en pos_customers se llama full_name (no fullname).
     $query = http_build_query(array(
-        'select' => 'company,fullname',
+        'select' => 'company,full_name',
         'installation_id' => 'eq.' . (string) $installationId,
         'limit' => '1'
     ), '', '&', PHP_QUERY_RFC3986);
@@ -70,7 +71,7 @@ function posSupabaseCustomerProfile($installationId)
     $customer = isset($customers[0]) && is_array($customers[0]) ? $customers[0] : array();
     return array(
         'company' => isset($customer['company']) && is_scalar($customer['company']) ? trim((string) $customer['company']) : '',
-        'fullname' => isset($customer['fullname']) && is_scalar($customer['fullname']) ? trim((string) $customer['fullname']) : ''
+        'fullname' => isset($customer['full_name']) && is_scalar($customer['full_name']) ? trim((string) $customer['full_name']) : ''
     );
 }
 ?>
