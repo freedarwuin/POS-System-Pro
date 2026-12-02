@@ -48,6 +48,7 @@ if ($esSolicitudActivacion) {
 $bloqueado = false;
 $mensajeError = '';
 $licenciaActual = null;
+$empresaCliente = '';
 
 try {
     $installation = posLicenseInstallationId($conexion);
@@ -56,6 +57,16 @@ try {
     ));
     $licenciaActual['license_type'] = posLicenseType($licenciaActual);
     posSyncLocalLicense($conexion, $installation, $licenciaActual);
+
+    // La consulta del nombre es opcional: un problema de lectura de pos_customers
+    // no debe impedir que el usuario inicie sesión.
+    if (basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '') === 'login.php') {
+        try {
+            $empresaCliente = posSupabaseCustomerCompany($installation['installation_id']);
+        } catch (Throwable $e) {
+            error_log('[cliente Supabase] ' . $e->getMessage());
+        }
+    }
 
     if (!isset($licenciaActual['status']) || $licenciaActual['status'] !== 'active') {
         $bloqueado = true;
@@ -69,6 +80,18 @@ try {
     error_log('[licencia] ' . $e->getMessage());
     $bloqueado = true;
     $mensajeError = 'No se pudo verificar la licencia en línea. Revise la conexión a Internet y la configuración del servicio de licencias.';
+}
+
+// Inserta el dato en la vista actual de login sin interferir con el HTML ni
+// el diseño existente de login.php.
+if ($empresaCliente !== '' && basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '') === 'login.php') {
+    register_shutdown_function(function () use ($empresaCliente) {
+        $empresaJson = json_encode($empresaCliente, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+        if ($empresaJson === false) {
+            return;
+        }
+        echo '<script>(function(){var logo=document.querySelector(".logo-text");if(!logo){return;}var label=document.createElement("div");label.className="company-name";label.setAttribute("aria-label","Empresa");label.textContent=' . $empresaJson . ';label.style.cssText="margin:-18px 0 22px;font-size:.95rem;font-weight:600;color:#fff;text-align:center;";logo.insertAdjacentElement("afterend",label);}());</script>';
+    });
 }
 
 $paginaActual = basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '');
