@@ -118,6 +118,11 @@
     border-color: rgba(16, 185, 129, .32);
 }
 
+.pos-license-badge--vip {
+    background: rgba(168, 85, 247, .16);
+    border-color: rgba(192, 132, 252, .48);
+}
+
 .pos-license-badge__caption {
     color: #94a3b8;
     font-size: 8px;

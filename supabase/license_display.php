@@ -12,6 +12,9 @@ function posLicenseType(array $license): string
             if (in_array($value, array('demo', 'trial', 'prueba'), true)) {
                 return 'demo';
             }
+            if (in_array($value, array('vip', 'v.i.p.'), true)) {
+                return 'vip';
+            }
             if (in_array($value, array('annual', 'anual', 'paid', 'premium'), true)) {
                 return 'annual';
             }
@@ -23,6 +26,9 @@ function posLicenseType(array $license): string
     foreach (array('license_category', 'subscription_type', 'plan') as $candidate) {
         if (isset($license[$candidate]) && is_string($license[$candidate])) {
             $value = strtolower(trim($license[$candidate]));
+            if (strpos($value, 'vip') !== false) {
+                return 'vip';
+            }
             if (strpos($value, 'annual') !== false || strpos($value, 'anual') !== false) {
                 return 'annual';
             }
@@ -43,7 +49,14 @@ function posLicenseDisplay(array $license): array
     $status = isset($license['status']) ? strtolower(trim((string) $license['status'])) : 'expired';
     $expires = isset($license['expires_at']) ? substr((string) $license['expires_at'], 0, 10) : '';
 
-    $label = $type === 'annual' ? 'Licencia anual' : 'Versión demo';
+    if ($type === 'vip') {
+        $label = 'Licencia VIP';
+    } elseif ($type === 'annual') {
+        $label = 'Licencia anual';
+    } else {
+        $label = 'Versión demo';
+    }
+
     $detail = '';
     if ($expires !== '' && $expires !== '1970-01-01') {
         $timestamp = strtotime($expires);
