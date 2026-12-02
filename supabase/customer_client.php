@@ -1,8 +1,7 @@
 <?php
 /**
- * Consulta el perfil asociado al UUID en public.pos_customers.
- * Primero usa la RPC segura pos_customer_profile; si no existe aún,
- * conserva temporalmente la consulta REST por tabla.
+ * Consulta el perfil asociado al UUID mediante la RPC segura de Supabase.
+ * No consulta directamente pos_customers, para no conceder SELECT general a anon.
  */
 function posSupabaseCustomerProfile($installationId)
 {
@@ -21,6 +20,7 @@ function posSupabaseCustomerProfile($installationId)
         throw new RuntimeException('Configura una clave publicable de Supabase válida.');
     }
 
+    // Rechaza explícitamente service_role cuando se usa una clave JWT antigua.
     $jwtParts = explode('.', $apiKey);
     if (count($jwtParts) === 3) {
         $jwtPayload = strtr($jwtParts[1], '-_', '+/');
@@ -39,13 +39,15 @@ function posSupabaseCustomerProfile($installationId)
         throw new RuntimeException('El identificador de instalación no es un UUID válido.');
     }
 
-    $rpcUrl = $baseUrl . '/rest/v1/rpc/pos_customer_profile';
-    $rpcBody = json_encode(array('p_installation_id' => $uuid));
+    $body = json_encode(array('p_installation_id' => $uuid));
+    if ($body === false) {
+        throw new RuntimeException('No se pudo preparar la consulta del perfil de cliente.');
+    }
 
-    $curl = curl_init($rpcUrl);
+    $curl = curl_init($baseUrl . '/rest/v1/rpc/pos_customer_profile');
     curl_setopt_array($curl, array(
         CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => $rpcBody,
+        CURLOPT_POSTFIELDS => $body,
         CURLOPT_HTTPHEADER => array(
             'apikey: ' . $apiKey,
             'Authorization: Bearer ' . $apiKey,
@@ -53,79 +55,28 @@ function posSupabaseCustomerProfile($installationId)
             'Accept: application/json'
         ),
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 3,
-        CURLOPT_TIMEOUT => 8,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 10,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2
-    )));
-    $response = curl_exec($curl);
-    $error = curl_error($curl);
-    $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
-    curl_close($curl);
+    ));
 
-    if ($response !== false) {
-        $rpcData = json_decode($response, true);
-
-        if ($status >= 200 && $status < 300 && is_array($rpcData)) {
-            $row = array();
-            if (isset($rpcData[0]) && is_array($rpcData[0])) {
-                $row = $rpcData[0];
-            } elseif (isset($rpcData['full_name']) || isset($rpcData['company'])) {
-                $row = $rpcData;
-            }
-
-            return array(
-                'fullname' => isset($row['full_name']) && is_scalar($row['full_name']) ? trim((string) $row['full_name']) : '',
-                'company' => isset($row['company']) && is_scalar($row['company']) ? trim((string) $row['company']) : ''
-            );
-        }
-
-        // PGRST202 significa que la función RPC aún no existe.
-        // No ocultamos otros 401/403/404: deben corregirse en Supabase.
-        if ($status !== 404) {
-            error_log('[cliente Supabase] RPC pos_customer_profile HTTP ' . $status . ': ' . substr((string) $response, 0, 500));
-            throw new RuntimeException('Supabase no permitió consultar el perfil de pos_customers.');
-        }
-    } elseif ($error !== '') {
-        throw new RuntimeException('Error consultando el perfil en Supabase: ' . $error);
-    }
-
-    // Compatibilidad temporal mientras se despliega la RPC.
-    $query = http_build_query(array(
-        'select' => 'full_name,company',
-        'installation_id' => 'eq.' . $uuid,
-        'limit' => '1'
-    ), '', '&', PHP_QUERY_RFC3986);
-
-    $curl = curl_init($baseUrl . '/rest/v1/pos_customers?' . $query);
-    curl_setopt_array($curl, array(
-        CURLOPT_HTTPGET => true,
-        CURLOPT_HTTPHEADER => array(
-            'apikey: ' . $apiKey,
-            'Authorization: Bearer ' . $apiKey,
-            'Accept: application/json'
-        ),
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => 3,
-        CURLOPT_TIMEOUT => 8,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2
-    )));
     $response = curl_exec($curl);
     $error = curl_error($curl);
     $status = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
     curl_close($curl);
 
     if ($response === false) {
-        throw new RuntimeException('Error consultando pos_customers: ' . $error);
+        throw new RuntimeException('No fue posible consultar el perfil en Supabase: ' . $error);
     }
 
     $rows = json_decode($response, true);
     if ($status < 200 || $status >= 300 || !is_array($rows)) {
-        error_log('[cliente Supabase] Consulta pos_customers HTTP ' . $status . ': ' . substr((string) $response, 0, 500));
-        throw new RuntimeException('Supabase no permitió consultar el perfil de pos_customers.');
+        error_log('[cliente Supabase] RPC pos_customer_profile HTTP ' . $status . ': ' . substr((string) $response, 0, 500));
+        throw new RuntimeException('Supabase no permitió consultar el perfil de pos_customers. Verifica la RPC pos_customer_profile y sus permisos.');
     }
 
+    // La función RETURNS TABLE devuelve una lista; sin perfil, la lista está vacía.
     $row = isset($rows[0]) && is_array($rows[0]) ? $rows[0] : array();
     return array(
         'fullname' => isset($row['full_name']) && is_scalar($row['full_name']) ? trim((string) $row['full_name']) : '',
