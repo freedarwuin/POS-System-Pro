@@ -46,20 +46,46 @@ if ($accion === 'abrir_turno') {
 // ACCIÓN: CERRAR TURNO E IR AL CORTE
 // ==========================================
 if ($accion === 'cerrar_turno') {
-    $id_turno = intval($_POST['id_turno']);
-
-    // Cambiamos el estatus a 'Cerrada' para que el sistema le pida fondos de nuevo la próxima vez
-    $query_cierre = "UPDATE aperturas_caja 
-                     SET estatus = 'Cerrada', fecha_cierre = NOW() 
-                     WHERE id = '$id_turno' AND id_usuario = '$id_usuario'";
-
-    if (mysqli_query($conexion, $query_cierre)) {
-        // Enviamos al cajero a corte.php pasándole el ID del turno por la URL
-        header("Location: corte.php?id_turno=" . $id_turno);
+    $id_turno = filter_input(INPUT_POST, 'id_turno', FILTER_VALIDATE_INT);
+    if (!$id_turno || $id_turno < 1) {
+        header('Location: cajero_dashboard.php');
         exit();
-    } else {
-        die("Error al cerrar el turno: " . mysqli_error($conexion));
     }
+
+    // Solo cerrar un turno que siga abierto, para no crear respaldos duplicados
+    // ante reenvíos del formulario.
+    $stmt_cierre = mysqli_prepare(
+        $conexion,
+        "UPDATE aperturas_caja
+         SET estatus = 'Cerrada', fecha_cierre = NOW()
+         WHERE id = ? AND id_usuario = ? AND estatus = 'Abierta'"
+    );
+    if (!$stmt_cierre) {
+        die("Error al preparar el cierre de caja: " . mysqli_error($conexion));
+    }
+    mysqli_stmt_bind_param($stmt_cierre, 'ii', $id_turno, $id_usuario);
+    $cierre_correcto = mysqli_stmt_execute($stmt_cierre);
+    $turno_cerrado = $cierre_correcto && mysqli_stmt_affected_rows($stmt_cierre) === 1;
+    $error_cierre = mysqli_stmt_error($stmt_cierre);
+    mysqli_stmt_close($stmt_cierre);
+
+    if (!$cierre_correcto) {
+        die("Error al cerrar el turno: " . $error_cierre);
+    }
+
+    if ($turno_cerrado) {
+        // El respaldo es silencioso: se guarda en el servidor y no se descarga.
+        // Si falla, se registra en el log pero no se cancela el cierre de caja.
+        require_once __DIR__ . '/respaldo_automatico_helper.php';
+        try {
+            posCrearRespaldoAutomatico($conexion);
+        } catch (Throwable $e) {
+            error_log('[respaldo_automatico] No se pudo crear el respaldo al cerrar caja: ' . $e->getMessage());
+        }
+    }
+
+    header("Location: corte.php?id_turno=" . $id_turno);
+    exit();
 }
 
 // ==========================================
@@ -70,7 +96,7 @@ if ($accion === 'actualizar_perfil') {
     $nueva_clave   = mysqli_real_escape_string($conexion, $_POST['cambiar_clave']);
 
     if (!empty($nueva_clave)) {
-        // Nota: Idealmente deberías usar password_hash aquí, pero mantengo tu lógica actual
+        // Idealmente se debería usar password_hash aquí; se mantiene la lógica existente.
         $query_perfil = "UPDATE usuarios SET username = '$nuevo_usuario', password = '$nueva_clave' WHERE id = '$id_usuario'";
     } else {
         $query_perfil = "UPDATE usuarios SET username = '$nuevo_usuario' WHERE id = '$id_usuario'";
