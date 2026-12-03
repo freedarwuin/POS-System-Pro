@@ -4,7 +4,7 @@
  */
 ?>
 <style>
-    .pos-update-overlay[hidden] { display: none; }
+    .pos-update-overlay[hidden], .pos-update-toast[hidden] { display: none; }
     .pos-update-overlay {
         position: fixed;
         inset: 0;
@@ -67,10 +67,26 @@
         text-decoration: none;
     }
     .pos-update-actions .pos-update-later { color: #334155; background: #e2e8f0; }
+    .pos-update-toast {
+        position: fixed;
+        z-index: 20001;
+        right: 20px;
+        bottom: 20px;
+        width: min(440px, calc(100vw - 40px));
+        padding: 16px 18px;
+        border: 1px solid #bfdbfe;
+        border-radius: 12px;
+        color: #1e293b;
+        background: #eff6ff;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, .2);
+        font: 14px/1.5 Inter, Arial, sans-serif;
+    }
+    .pos-update-toast a { color: #1d4ed8; font-weight: 700; }
     @media (max-width: 480px) {
         .pos-update-modal { padding: 22px; }
         .pos-update-actions { flex-direction: column-reverse; }
         .pos-update-actions button, .pos-update-actions a { width: 100%; }
+        .pos-update-toast { right: 12px; bottom: 12px; width: calc(100vw - 24px); }
     }
 </style>
 <div class="pos-update-overlay" id="pos-update-overlay" hidden>
@@ -86,20 +102,45 @@
         </div>
     </section>
 </div>
+<div class="pos-update-toast" id="pos-update-toast" role="status" aria-live="polite" hidden>
+    De acuerdo. No volveremos a mostrar este aviso para esta versión. Puedes actualizar cuando quieras desde
+    <a href="actualizaciones.php">Actualizaciones</a>.
+</div>
 <script>
 (() => {
     const overlay = document.getElementById('pos-update-overlay');
     if (!overlay) return;
 
     const cacheKey = 'pos-update-check-cache-v1';
-    const dismissedKey = 'pos-update-dismissed-version-v1';
+    const dismissedKey = 'pos-update-dismissed-version-v2';
+    const legacyDismissedKey = 'pos-update-dismissed-version-v1';
     const checkInterval = 5 * 60 * 1000;
     let lastCheck = 0;
+    let toastTimer = null;
+
+    function wasDismissed(version) {
+        try {
+            if (localStorage.getItem(dismissedKey) === version) return true;
+            // Migra el descarte de sesión anterior para no volver a molestar inmediatamente.
+            if (sessionStorage.getItem(legacyDismissedKey) === version) {
+                localStorage.setItem(dismissedKey, version);
+                return true;
+            }
+        } catch (error) {
+            // Si el almacenamiento persistente está bloqueado, se usa la sesión como alternativa.
+            try {
+                return sessionStorage.getItem(legacyDismissedKey) === version;
+            } catch (sessionError) {
+                return false;
+            }
+        }
+        return false;
+    }
 
     function displayUpdate(data) {
-        if (!data || !data.available || !data.version) return;
-        if (sessionStorage.getItem(dismissedKey) === data.version) return;
+        if (!data || !data.available || !data.version || wasDismissed(data.version)) return;
 
+        overlay.dataset.version = data.version;
         document.getElementById('pos-update-summary').textContent =
             'La versión instalada es ' + data.current_version + '. Hay una nueva versión estable:';
         document.getElementById('pos-update-version').textContent = data.tag || data.version;
@@ -148,9 +189,19 @@
     }
 
     document.getElementById('pos-update-later').addEventListener('click', () => {
-        const version = document.getElementById('pos-update-version').textContent;
-        sessionStorage.setItem(dismissedKey, version);
+        const version = overlay.dataset.version || '';
+        if (version !== '') {
+            try {
+                localStorage.setItem(dismissedKey, version);
+            } catch (error) {
+                try { sessionStorage.setItem(legacyDismissedKey, version); } catch (sessionError) { /* almacenamiento no disponible */ }
+            }
+        }
         overlay.hidden = true;
+        const toast = document.getElementById('pos-update-toast');
+        toast.hidden = false;
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => { toast.hidden = true; }, 10000);
     });
     overlay.addEventListener('click', event => {
         if (event.target === overlay) document.getElementById('pos-update-later').click();
