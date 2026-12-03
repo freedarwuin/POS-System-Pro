@@ -43,7 +43,7 @@ if (is_array($datosVersion) && !empty($datosVersion['version'])) {
     .feature i { color:var(--cyan); font-size:1.45rem; margin-bottom:11px; }
     .feature h3 { font-size:.95rem; margin-bottom:7px; }.feature p { color:#aeb9c9; font-size:.74rem; line-height:1.5; }
     .loading-track { width:220px; height:4px; margin:24px auto 0; overflow:hidden; border-radius:20px; background:rgba(255,255,255,.12); }
-    .loading-track span { display:block; height:100%; width:100%; background:linear-gradient(90deg,var(--accent-red),#fb7185); transform-origin:left; animation:loading 10s linear forwards; }
+    .loading-track span { display:block; height:100%; width:100%; background:linear-gradient(90deg,var(--accent-red),#fb7185); transform-origin:left; animation:loading 15s linear forwards; }
     @keyframes loading { from { transform:scaleX(0); } to { transform:scaleX(1); } }
     @keyframes featureIn { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:translateY(0); } }
     .pos-clock { position:absolute; top:20px; right:30px; background:rgba(0,0,0,.72); backdrop-filter:blur(10px); padding:10px 20px; border-radius:50px; border:1px solid rgba(255,255,255,.12); font-size:.8rem; z-index:100; }
@@ -110,7 +110,7 @@ if (is_array($datosVersion) && !empty($datosVersion['version'])) {
     </div>
     <script>
     window.addEventListener('load', () => {
-        setTimeout(() => document.getElementById('splash').classList.add('hide'), 10000);
+        setTimeout(() => document.getElementById('splash').classList.add('hide'), 15000);
     });
     function updateClock() {
         document.getElementById('posClock').innerText = new Date().toLocaleString('es-VE', {weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
@@ -124,7 +124,7 @@ if (is_array($datosVersion) && !empty($datosVersion['version'])) {
         hasError = true; bubble.innerText = '¡Usuario o contraseña incorrectos!'; bubble.classList.add('active','error');
         document.querySelector('.login-card').classList.add('animate__animated','animate__shakeX');
         window.history.replaceState({}, document.title, window.location.pathname);
-    } else { setTimeout(() => bubble.classList.add('active'), 11000); }
+    } else { setTimeout(() => bubble.classList.add('active'), 16000); }
     userField.addEventListener('focus', () => { if (hasError) resetBubbleState(); bubble.innerText = 'Escriba su usuario registrado.'; });
     passField.addEventListener('focus', () => { if (hasError) resetBubbleState(); bubble.innerText = 'Asegúrese de que nadie mire su clave.'; });
     function resetBubbleState() { hasError = false; bubble.classList.remove('error'); }
