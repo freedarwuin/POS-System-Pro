@@ -1,15 +1,20 @@
 <?php
 /**
  * Genera un respaldo SQL completo en el servidor, sin enviarlo al navegador.
- * El directorio se puede configurar con POS_BACKUP_DIR y debe quedar fuera del
- * directorio público del servidor web.
+ * En Windows, por defecto lo guarda en C:\\POS-Backups\\POS-System-Pro;
+ * en otros sistemas conserva una ruta por encima de la aplicación. La variable
+ * POS_BACKUP_DIR permite configurar una ubicación distinta.
  */
 function posCrearRespaldoAutomatico(mysqli $conexion): string
 {
     $directorio = getenv('POS_BACKUP_DIR');
     if (!is_string($directorio) || trim($directorio) === '') {
-        // Suele quedar por encima del document root en instalaciones estándar.
-        $directorio = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'pos-system-pro-backups';
+        if (PHP_OS_FAMILY === 'Windows') {
+            $directorio = 'C:' . DIRECTORY_SEPARATOR . 'POS-Backups' . DIRECTORY_SEPARATOR . 'POS-System-Pro';
+        } else {
+            // En Linux suele quedar por encima del document root.
+            $directorio = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . 'pos-system-pro-backups';
+        }
     }
 
     if (!is_dir($directorio) && !@mkdir($directorio, 0700, true) && !is_dir($directorio)) {
