@@ -1,6 +1,6 @@
 <?php
 /**
- * Aviso de actualización disponible para cualquier módulo que cargue el menú compartido.
+ * Aviso compartido de actualización disponible y estado de mantenimiento.
  */
 ?>
 <style>
@@ -35,8 +35,12 @@
         padding: 7px 11px;
         border-radius: 999px;
         color: #1d4ed8;
-        background: #eff6ff;
+        background: #eff6fe;
         font-weight: 700;
+    }
+    .pos-update-modal--maintenance .pos-update-version {
+        color: #854d0e;
+        background: #fef3c7;
     }
     .pos-update-notes {
         max-height: 180px;
@@ -67,87 +71,90 @@
         text-decoration: none;
     }
     .pos-update-actions .pos-update-later { color: #334155; background: #e2e8f0; }
-    .pos-update-toast {
-        position: fixed;
-        z-index: 20001;
-        right: 20px;
-        bottom: 20px;
-        width: min(440px, calc(100vw - 40px));
-        padding: 16px 18px;
-        border: 1px solid #bfdbfe;
-        border-radius: 12px;
-        color: #1e293b;
-        background: #eff6ff;
-        box-shadow: 0 12px 32px rgba(15, 23, 42, .2);
-        font: 14px/1.5 Inter, Arial, sans-serif;
-    }
-    .pos-update-toast a { color: #1d4ed8; font-weight: 700; }
     @media (max-width: 480px) {
         .pos-update-modal { padding: 22px; }
         .pos-update-actions { flex-direction: column-reverse; }
         .pos-update-actions button, .pos-update-actions a { width: 100%; }
-        .pos-update-toast { right: 12px; bottom: 12px; width: calc(100vw - 24px); }
     }
 </style>
 <div class="pos-update-overlay" id="pos-update-overlay" hidden>
-    <section class="pos-update-modal" role="dialog" aria-modal="true" aria-labelledby="pos-update-title">
+    <section class="pos-update-modal" id="pos-update-modal" role="dialog" aria-modal="true" aria-labelledby="pos-update-title">
         <h2 id="pos-update-title">Hay una actualización disponible</h2>
         <p id="pos-update-summary"></p>
         <div class="pos-update-version" id="pos-update-version"></div>
         <div class="pos-update-notes" id="pos-update-notes" hidden></div>
-        <p>Guarda tu trabajo antes de instalar. La instalación reemplaza archivos del sistema y la opción de aplicar cambios está disponible solo para administradores.</p>
+        <p id="pos-update-warning">Guarda tu trabajo antes de instalar. La instalación reemplaza archivos del sistema y está disponible solo para administradores.</p>
         <div class="pos-update-actions">
             <button type="button" class="pos-update-later" id="pos-update-later">Más tarde</button>
             <a href="actualizar_sistema.php" id="pos-update-install" hidden>Revisar e instalar</a>
         </div>
     </section>
 </div>
-<div class="pos-update-toast" id="pos-update-toast" role="status" aria-live="polite" hidden>
-    De acuerdo. No volveremos a mostrar este aviso para esta versión. Puedes actualizar cuando quieras desde
-    <a href="actualizaciones.php">Actualizaciones</a>.
-</div>
 <script>
 (() => {
     const overlay = document.getElementById('pos-update-overlay');
-    if (!overlay) return;
+    const modal = document.getElementById('pos-update-modal');
+    if (!overlay || !modal) return;
 
     const cacheKey = 'pos-update-check-cache-v1';
     const dismissedKey = 'pos-update-dismissed-version-v2';
-    const legacyDismissedKey = 'pos-update-dismissed-version-v1';
     const checkInterval = 5 * 60 * 1000;
     let lastCheck = 0;
-    let toastTimer = null;
 
     function wasDismissed(version) {
-        try {
-            if (localStorage.getItem(dismissedKey) === version) return true;
-            // Migra el descarte de sesión anterior para no volver a molestar inmediatamente.
-            if (sessionStorage.getItem(legacyDismissedKey) === version) {
-                localStorage.setItem(dismissedKey, version);
-                return true;
-            }
-        } catch (error) {
-            // Si el almacenamiento persistente está bloqueado, se usa la sesión como alternativa.
-            try {
-                return sessionStorage.getItem(legacyDismissedKey) === version;
-            } catch (sessionError) {
-                return false;
-            }
-        }
-        return false;
+        try { return localStorage.getItem(dismissedKey) === version; }
+        catch (error) { return false; }
     }
 
-    function displayUpdate(data) {
-        if (!data || !data.available || !data.version || wasDismissed(data.version)) return;
+    function displayState(data) {
+        if (!data || !data.ok) {
+            overlay.hidden = true;
+            return;
+        }
 
-        overlay.dataset.version = data.version;
+        const maintenance = Boolean(data.maintenance_active);
+        if (maintenance) {
+            modal.classList.add('pos-update-modal--maintenance');
+            document.getElementById('pos-update-title').textContent = 'Sistema en mantenimiento';
+            document.getElementById('pos-update-summary').textContent =
+                'Se está aplicando una actualización. Finaliza tu operación y espera antes de continuar.';
+            document.getElementById('pos-update-version').textContent =
+                data.target_version ? 'Versión objetivo: ' + data.target_version : 'Actualización en curso';
+            const notes = document.getElementById('pos-update-notes');
+            notes.textContent = data.release_notes || 'No hay una operación disponible hasta finalizar el mantenimiento.';
+            notes.hidden = false;
+            document.getElementById('pos-update-warning').textContent =
+                'Las acciones de instalación están deshabilitadas mientras el mantenimiento permanece activo.';
+            document.getElementById('pos-update-install').hidden = true;
+            document.getElementById('pos-update-later').textContent = 'Entendido';
+            overlay.dataset.version = '';
+            overlay.hidden = false;
+            document.getElementById('pos-update-later').focus();
+            return;
+        }
+
+        modal.classList.remove('pos-update-modal--maintenance');
+        if (!data.available || !data.version) {
+            overlay.hidden = true;
+            return;
+        }
+        if (wasDismissed(data.version)) {
+            overlay.hidden = true;
+            return;
+        }
+
+        document.getElementById('pos-update-title').textContent = 'Hay una actualización disponible';
         document.getElementById('pos-update-summary').textContent =
             'La versión instalada es ' + data.current_version + '. Hay una nueva versión estable:';
         document.getElementById('pos-update-version').textContent = data.tag || data.version;
         const notes = document.getElementById('pos-update-notes');
         notes.textContent = data.release_notes || '';
         notes.hidden = !data.release_notes;
+        document.getElementById('pos-update-warning').textContent =
+            'Guarda tu trabajo antes de instalar. La instalación reemplaza archivos del sistema y está disponible solo para administradores.';
         document.getElementById('pos-update-install').hidden = !data.can_install;
+        document.getElementById('pos-update-later').textContent = 'Más tarde';
+        overlay.dataset.version = data.version;
         overlay.hidden = false;
         document.getElementById('pos-update-later').focus();
     }
@@ -156,16 +163,6 @@
         const now = Date.now();
         if (!force && now - lastCheck < checkInterval) return;
         lastCheck = now;
-
-        try {
-            const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
-            if (cached && now - cached.checkedAt < checkInterval) {
-                displayUpdate(cached.data);
-                return;
-            }
-        } catch (error) {
-            // Si el almacenamiento del navegador no está disponible, se consulta el servidor.
-        }
 
         fetch('api_comprobar_actualizacion.php', {
             method: 'GET',
@@ -176,40 +173,29 @@
             .then(response => response.ok ? response.json() : null)
             .then(data => {
                 if (!data || !data.ok) return;
-                try {
-                    localStorage.setItem(cacheKey, JSON.stringify({ checkedAt: Date.now(), data }));
-                } catch (error) {
-                    // El aviso funciona también si el navegador bloquea el almacenamiento.
-                }
-                displayUpdate(data);
+                try { localStorage.setItem(cacheKey, JSON.stringify({ checkedAt: Date.now(), data })); } catch (error) {}
+                displayState(data);
             })
             .catch(() => {
-                // No se interrumpe el uso del POS si GitHub o Internet no están disponibles.
+                // El POS sigue funcionando si GitHub o la API no están disponibles.
+                overlay.hidden = true;
             });
     }
 
     document.getElementById('pos-update-later').addEventListener('click', () => {
         const version = overlay.dataset.version || '';
         if (version !== '') {
-            try {
-                localStorage.setItem(dismissedKey, version);
-            } catch (error) {
-                try { sessionStorage.setItem(legacyDismissedKey, version); } catch (sessionError) { /* almacenamiento no disponible */ }
-            }
+            try { localStorage.setItem(dismissedKey, version); } catch (error) {}
         }
         overlay.hidden = true;
-        const toast = document.getElementById('pos-update-toast');
-        toast.hidden = false;
-        window.clearTimeout(toastTimer);
-        toastTimer = window.setTimeout(() => { toast.hidden = true; }, 10000);
     });
+
     overlay.addEventListener('click', event => {
         if (event.target === overlay) document.getElementById('pos-update-later').click();
     });
+
     document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !overlay.hidden) {
-            document.getElementById('pos-update-later').click();
-        }
+        if (event.key === 'Escape' && !overlay.hidden) document.getElementById('pos-update-later').click();
     });
 
     checkForUpdate(true);
