@@ -22,6 +22,7 @@ function pos_sidebar_link(string $current_page, array $pages, string $href, stri
 }
 ?>
 <link rel="stylesheet" href="sidebar.css">
+<link rel="stylesheet" href="pos-theme.css">
 
 <button class="pos-sidebar__toggle" type="button" aria-label="Abrir menú de navegación"
         aria-controls="pos-sidebar" aria-expanded="false" id="pos-sidebar-toggle">
@@ -81,6 +82,8 @@ if ($current_page === 'configuracion.php' && ($_SESSION['rol'] ?? '') === 'Admin
 ?>
 <script>
 (() => {
+    document.body.classList.add('pos-theme');
+
     const sidebar = document.getElementById('pos-sidebar');
     const toggle = document.getElementById('pos-sidebar-toggle');
     const close = document.getElementById('pos-sidebar-close');
