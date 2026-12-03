@@ -33,7 +33,9 @@ try {
 
     if (is_array($candidate)) {
         foreach ($candidate as $release) {
-            if (!is_array($release) || !empty($release['draft']) || !empty($release['prerelease'])) {
+            // Drafts are unpublished and should stay hidden. Prereleases must remain
+            // visible so they can be listed in the Desarrollo column.
+            if (!is_array($release) || !empty($release['draft'])) {
                 continue;
             }
 
@@ -51,9 +53,10 @@ try {
                 'published_at' => (string) ($release['published_at'] ?? ''),
             ];
 
-            // Sin sufijo prerelease = estable. Ej.: v1.2.4.
-            // Con alfa/beta/rc/dev/canary/preview = desarrollo.
-            if (preg_match('/[-+](?:alpha|beta|rc|dev|development|canary|preview)(?:[.-]|$)/i', $version)) {
+            // Reconoce prereleases marcados en GitHub y sufijos habituales de desarrollo.
+            $isDevelopment = !empty($release['prerelease'])
+                || preg_match('/[-+](?:alpha|beta|rc|dev|development|canary|preview)(?:[.-]|$)/i', $version);
+            if ($isDevelopment) {
                 $developmentReleases[] = $item;
             } else {
                 $stableReleases[] = $item;
