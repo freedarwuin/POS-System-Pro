@@ -24,17 +24,19 @@ if (is_array($datosVersion) && !empty($datosVersion['version'])) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-    :root { --accent-red:#e11d48; --accent-red-hover:#be123c; --text-white:#fff; --text-muted:#a1a1aa; }
+    :root { --accent-red:#e11d48; --accent-red-hover:#be123c; --text-white:#fff; --text-muted:#cbd5e1; }
     * { margin:0; padding:0; box-sizing:border-box; font-family:'Inter',sans-serif; }
-    body { height:100vh; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#000 url('Imagenes/8.jpeg') no-repeat center center; background-size:cover; color:white; }
-    .pos-clock { position:absolute; top:20px; right:30px; background:rgba(0,0,0,.6); backdrop-filter:blur(10px); padding:10px 20px; border-radius:50px; border:1px solid rgba(255,255,255,.1); font-size:.8rem; z-index:100; }
-    .main-container { display:flex; width:98%; max-width:1700px; height:80vh; align-items:center; justify-content:space-between; position:relative; }
-    .welcome-side { flex:1; padding-right:20px; max-width:550px; animation:fadeInLeft 1s ease; }
-    .welcome-side h1 { font-size:4rem; font-weight:800; line-height:1; margin-bottom:10px; }
+    body { height:100vh; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#09090b url('Imagenes/8.jpeg') no-repeat center center; background-size:cover; color:white; position:relative; }
+    body::before { content:''; position:fixed; inset:0; background:linear-gradient(90deg,rgba(3,7,18,.72) 0%,rgba(3,7,18,.45) 48%,rgba(3,7,18,.76) 100%); z-index:0; pointer-events:none; }
+    body > * { position:relative; z-index:1; }
+    .pos-clock { position:absolute; top:20px; right:30px; background:rgba(0,0,0,.72); backdrop-filter:blur(10px); padding:10px 20px; border-radius:50px; border:1px solid rgba(255,255,255,.12); font-size:.8rem; z-index:100; }
+    .main-container { display:flex; width:94%; max-width:1700px; height:80vh; align-items:center; justify-content:space-between; position:relative; gap:40px; }
+    .welcome-side { flex:1; padding:38px 42px; max-width:550px; animation:fadeInLeft 1s ease; background:rgba(3,7,18,.48); border:1px solid rgba(255,255,255,.08); border-radius:28px; backdrop-filter:blur(8px); }
+    .welcome-side h1 { font-size:4rem; font-weight:800; line-height:1; margin-bottom:10px; text-shadow:0 4px 18px rgba(0,0,0,.8); }
     .welcome-side h2 { color:var(--accent-red); font-size:1.5rem; letter-spacing:2px; margin-bottom:20px; text-transform:uppercase; }
-    .welcome-side p { color:var(--text-muted); max-width:500px; line-height:1.6; }
-    .login-side { flex:0 0 420px; position:relative; margin-left:auto; margin-right:-10px; }
-    .login-card { background:rgba(10,10,15,.82); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border:1px solid rgba(255,255,255,.15); border-radius:35px; padding:50px 40px; text-align:center; box-shadow:0 30px 60px rgba(0,0,0,.7); animation:zoomIn .8s ease; }
+    .welcome-side p { color:#e2e8f0; max-width:500px; line-height:1.6; text-shadow:0 2px 8px rgba(0,0,0,.9); }
+    .login-side { flex:0 0 420px; position:relative; margin-left:auto; margin-right:20px; }
+    .login-card { background:rgba(8,8,14,.94); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border:1px solid rgba(255,255,255,.18); border-radius:35px; padding:50px 40px; text-align:center; box-shadow:0 30px 70px rgba(0,0,0,.85),0 0 0 8px rgba(0,0,0,.12); animation:zoomIn .8s ease; }
     .bot-wrapper { position:absolute; bottom:-110px; right:20px; z-index:200; display:flex; flex-direction:column; align-items:center; }
     .bot-img { width:130px; filter:drop-shadow(0 0 20px rgba(225,29,72,.4)); animation:floatingBot 6s ease-in-out infinite; }
     .bot-bubble { background:white; color:#1a1a1a; padding:12px 20px; border-radius:20px; font-size:.85rem; font-weight:600; width:220px; box-shadow:0 10px 30px rgba(0,0,0,.4); position:relative; margin-bottom:-180px; opacity:0; transform:translateY(10px); transition:all .4s cubic-bezier(.175,.885,.32,1.275); }
@@ -46,8 +48,8 @@ if (is_array($datosVersion) && !empty($datosVersion['version'])) {
     .input-group { margin-bottom:20px; text-align:left; }
     .input-group label { font-size:.7rem; text-transform:uppercase; letter-spacing:2px; color:var(--text-muted); margin-bottom:8px; display:block; }
     .password-wrapper { position:relative; display:flex; align-items:center; }
-    .input-field { width:100%; padding:16px; padding-right:45px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.15); border-radius:15px; color:white; font-size:1rem; outline:none; transition:.3s; }
-    .input-field:focus { border-color:var(--accent-red); background:rgba(255,255,255,.12); box-shadow:0 0 20px rgba(225,29,72,.3); }
+    .input-field { width:100%; padding:16px; padding-right:45px; background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.18); border-radius:15px; color:white; font-size:1rem; outline:none; transition:.3s; }
+    .input-field:focus { border-color:var(--accent-red); background:rgba(255,255,255,.14); box-shadow:0 0 20px rgba(225,29,72,.3); }
     .toggle-password { position:absolute; right:15px; color:var(--text-muted); cursor:pointer; transition:color .3s; z-index:10; }
     .toggle-password:hover { color:white; }
     .btn-submit { width:100%; padding:18px; background:var(--accent-red); color:white; border:none; border-radius:15px; font-weight:800; text-transform:uppercase; cursor:pointer; transition:all .3s; margin-top:10px; }
@@ -55,7 +57,8 @@ if (is_array($datosVersion) && !empty($datosVersion['version'])) {
     .logo-text { font-size:1.8rem; font-weight:800; margin-bottom:30px; }
     .logo-text span { color:var(--accent-red); }
     .version-info { margin-top:8px; font-size:.68rem; color:var(--text-muted); letter-spacing:1px; }
-    @media (max-width:1024px) { .bot-wrapper,.welcome-side { display:none; } .main-container { justify-content:center; } .login-side { margin-left:0; } }
+    @media (max-width:1024px) { body::before { background:rgba(3,7,18,.78); } .bot-wrapper,.welcome-side { display:none; } .main-container { justify-content:center; width:100%; } .login-side { margin:0; } }
+    @media (max-width:480px) { .login-side { width:calc(100% - 32px); flex-basis:auto; } .login-card { padding:38px 24px; border-radius:28px; } .pos-clock { top:10px; right:10px; font-size:.68rem; } }
     </style>
 </head>
 <body>
