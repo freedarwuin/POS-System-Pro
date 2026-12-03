@@ -1,5 +1,5 @@
 <?php
-// Validación del periodo demo y de licencias anuales mediante Supabase RPC.
+// Validación del periodo demo y de licencias mediante Supabase RPC.
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -9,8 +9,9 @@ if (!isset($conexion)) {
 }
 require_once __DIR__ . '/supabase/license_client.php';
 require_once __DIR__ . '/supabase/license_display.php';
+require_once __DIR__ . '/supabase/customer_client.php';
 
-$esSolicitudActivacion = $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['activar_licencia']);
+$esSolicitudActivacion = isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['activar_licencia']);
 if ($esSolicitudActivacion) {
     header('Content-Type: application/json; charset=utf-8');
     try {
@@ -20,27 +21,17 @@ if ($esSolicitudActivacion) {
             'p_installation_id' => $installation['installation_id'],
             'p_activation_key' => $key
         ));
-
         if (isset($license['status']) && $license['status'] === 'active') {
             $license['license_type'] = 'annual';
             posSyncLocalLicense($conexion, $installation, $license);
-            echo json_encode(array(
-                'status' => 'success',
-                'message' => 'Licencia anual activa hasta el ' . date('d/m/Y', strtotime($license['expires_at']))
-            ));
+            echo json_encode(array('status' => 'success', 'message' => 'Licencia anual activa hasta el ' . date('d/m/Y', strtotime($license['expires_at']))));
         } else {
-            echo json_encode(array(
-                'status' => 'error',
-                'message' => isset($license['message']) ? $license['message'] : 'La clave no pudo ser activada.'
-            ));
+            echo json_encode(array('status' => 'error', 'message' => isset($license['message']) ? $license['message'] : 'La clave no pudo ser activada.'));
         }
     } catch (Throwable $e) {
         error_log('[licencia] ' . $e->getMessage());
         http_response_code(503);
-        echo json_encode(array(
-            'status' => 'error',
-            'message' => 'No se pudo conectar con el servicio de licencias. Intente nuevamente más tarde.'
-        ));
+        echo json_encode(array('status' => 'error', 'message' => 'No se pudo conectar con el servicio de licencias.'));
     }
     exit();
 }
@@ -48,35 +39,61 @@ if ($esSolicitudActivacion) {
 $bloqueado = false;
 $mensajeError = '';
 $licenciaActual = null;
+$perfilCliente = array('fullname' => '', 'company' => '');
+$paginaActual = basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '');
+$esLogin = ($paginaActual === 'login.php');
 
 try {
     $installation = posLicenseInstallationId($conexion);
-    $licenciaActual = posSupabaseLicenseRpc('pos_license_status', array(
-        'p_installation_id' => $installation['installation_id']
-    ));
+    $licenciaActual = posSupabaseLicenseRpc('pos_license_status', array('p_installation_id' => $installation['installation_id']));
     $licenciaActual['license_type'] = posLicenseType($licenciaActual);
     posSyncLocalLicense($conexion, $installation, $licenciaActual);
 
+    if ($esLogin) {
+        try {
+            $perfilCliente = posSupabaseCustomerProfile($installation['installation_id']);
+        } catch (Throwable $e) {
+            error_log('[cliente Supabase] No se pudo cargar fullname/company: ' . $e->getMessage());
+        }
+    }
+
     if (!isset($licenciaActual['status']) || $licenciaActual['status'] !== 'active') {
         $bloqueado = true;
-        if (isset($licenciaActual['status']) && $licenciaActual['status'] === 'suspended') {
-            $mensajeError = 'La licencia de esta instalación fue suspendida. Comuníquese con el proveedor para regularizarla.';
-        } else {
-            $mensajeError = 'El periodo demo de 15 días finalizó. Ingrese una licencia anual para continuar utilizando el sistema.';
-        }
+        $mensajeError = (isset($licenciaActual['status']) && $licenciaActual['status'] === 'suspended')
+            ? 'La licencia de esta instalación fue suspendida. Comuníquese con el proveedor.'
+            : 'El periodo demo finalizó. Ingrese una licencia anual para continuar.';
     }
 } catch (Throwable $e) {
     error_log('[licencia] ' . $e->getMessage());
     $bloqueado = true;
-    $mensajeError = 'No se pudo verificar la licencia en línea. Revise la conexión a Internet y la configuración del servicio de licencias.';
+    $mensajeError = 'No se pudo verificar la licencia en línea. Revise la conexión y la configuración del servicio.';
 }
 
-$paginaActual = basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '');
+$esDemoActiva = is_array($licenciaActual) && isset($licenciaActual['status'], $licenciaActual['license_type'])
+    && $licenciaActual['status'] === 'active' && $licenciaActual['license_type'] === 'demo';
+
+if ($esLogin) {
+    $datosLogin = array(
+        'fullname' => $perfilCliente['fullname'],
+        'company' => $perfilCliente['company'],
+        'demo' => $esDemoActiva,
+        'remainingDays' => isset($licenciaActual['remaining_days']) ? max(0, (int) $licenciaActual['remaining_days']) : null
+    );
+
+    register_shutdown_function(function () use ($datosLogin) {
+        $json = json_encode($datosLogin, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+        if ($json === false) {
+            return;
+        }
+        echo '<script>(function(){var d=' . $json . ';var logo=document.querySelector(".logo-text");if(d.company&&logo){var c=document.createElement("div");c.textContent=d.company;c.style.cssText="margin-top:4px;font-size:12px;font-weight:600;color:#cbd5e1;text-align:center;";logo.appendChild(c);}if(d.fullname&&logo){logo.title=d.fullname;}})();</script>';
+    });
+}
+
 if ($bloqueado && $paginaActual !== 'licencia_bloqueada.php' && $paginaActual !== 'licencia_suspendida.php') {
-    $paginaBloqueo = isset($licenciaActual['status']) && $licenciaActual['status'] === 'suspended'
+    $destino = isset($licenciaActual['status']) && $licenciaActual['status'] === 'suspended'
         ? 'licencia_suspendida.php'
         : 'licencia_bloqueada.php?msj=' . urlencode($mensajeError);
-    header('Location: ' . $paginaBloqueo);
+    header('Location: ' . $destino);
     exit();
 }
 ?>

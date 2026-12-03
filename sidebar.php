@@ -42,6 +42,7 @@ function pos_sidebar_link(string $current_page, array $pages, string $href, stri
         <?php pos_sidebar_link($current_page, ['modulo_reporte_stock.php', 'reporte_inventario.php'], 'modulo_reporte_stock.php', '📋', 'Reporte_stock'); ?>
         <?php pos_sidebar_link($current_page, ['creditos.php'], 'creditos.php', '💳', 'Créditos'); ?>
         <?php pos_sidebar_link($current_page, ['mercancia_departamentos.php'], 'mercancia_departamentos.php', '📁', 'Departamentos'); ?>
+        <?php pos_sidebar_link($current_page, ['actualizaciones.php'], 'actualizaciones.php', '🔄', 'Actualizaciones'); ?>
         <?php pos_sidebar_link($current_page, ['configuracion.php'], 'configuracion.php', '⚙️', 'Ajustes'); ?>
         <a href="logout.php" class="pos-sidebar__link pos-sidebar__logout">
             <span class="pos-sidebar__icon" aria-hidden="true">🚪</span><span>Salir</span>
@@ -59,6 +60,9 @@ function pos_sidebar_link(string $current_page, array $pages, string $href, stri
 </aside>
 
 <?php
+// Modal de actualización disponible en todos los módulos que cargan esta navegación.
+require_once __DIR__ . '/aviso_actualizacion.php';
+
 // Integrar el plan en la tarjeta de respaldo existente, solo en Configuración.
 if ($current_page === 'configuracion.php' && ($_SESSION['rol'] ?? '') === 'Admin') {
     require_once __DIR__ . '/conexion.php';

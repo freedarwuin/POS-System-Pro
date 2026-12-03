@@ -13,7 +13,6 @@ if (empty($_SESSION['usuario']) || ($_SESSION['rol'] ?? '') !== 'Admin') {
 const POS_UPDATE_REPO = 'freedarwuin/POS-System-Pro';
 const POS_UPDATE_API_URL = 'https://api.github.com/repos/freedarwuin/POS-System-Pro/releases/latest';
 
-// Compatibilidad independiente de str_contains, str_starts_with y str_ends_with.
 function posUpdateContains(string $haystack, string $needle): bool
 {
     return $needle === '' || strpos($haystack, $needle) !== false;
@@ -26,9 +25,7 @@ function posUpdateStartsWith(string $haystack, string $needle): bool
 
 function posUpdateEndsWith(string $haystack, string $needle): bool
 {
-    if ($needle === '') {
-        return true;
-    }
+    if ($needle === '') return true;
     $length = strlen($needle);
     return $length <= strlen($haystack) && substr($haystack, -$length) === $needle;
 }
@@ -71,34 +68,44 @@ function posUpdateSkip(string $relativePath): bool
 
 function posUpdateSafePath(string $relativePath): bool
 {
-    if ($relativePath === '' || posUpdateContains($relativePath, "\0")) {
-        return false;
-    }
+    if ($relativePath === '' || posUpdateContains($relativePath, "\0")) return false;
     $path = str_replace('\\', '/', $relativePath);
-    if (posUpdateStartsWith($path, '/') || preg_match('/^[A-Za-z]:/', $path)) {
-        return false;
-    }
+    if (posUpdateStartsWith($path, '/') || preg_match('/^[A-Za-z]:/', $path)) return false;
     foreach (explode('/', $path) as $part) {
-        if ($part === '..' || $part === '.') {
-            return false;
-        }
+        if ($part === '..' || $part === '.') return false;
     }
     return true;
+}
+
+function posUpdateWriteVersion(string $versionFile, string $version, string $channel): void
+{
+    $json = json_encode([
+        'version' => $version,
+        'channel' => $channel,
+        'last_updated' => date('Y-m-d'),
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . PHP_EOL;
+
+    $temporary = $versionFile . '.update-' . bin2hex(random_bytes(4));
+    if (file_put_contents($temporary, $json, LOCK_EX) === false) {
+        throw new RuntimeException('No se pudo preparar la versión instalada.');
+    }
+    if (!rename($temporary, $versionFile)) {
+        @unlink($temporary);
+        throw new RuntimeException('No se pudo actualizar version.json.');
+    }
 }
 
 function posUpdateCheck(): array
 {
     $release = json_decode(posUpdateFetch(POS_UPDATE_API_URL, 65536), true);
-    if (!is_array($release) || empty($release['tag_name'])) {
+    if (!is_array($release) || empty($release['tag_name']) || !empty($release['draft']) || !empty($release['prerelease'])) {
         throw new RuntimeException('No se pudo obtener el release estable más reciente.');
     }
-
     $tag = (string) $release['tag_name'];
     $version = ltrim($tag, 'vV');
     if (!preg_match('/^\d+(?:\.\d+){1,3}(?:[-+][A-Za-z0-9.-]+)?$/', $version)) {
         throw new RuntimeException('El tag del release no tiene un formato de versión válido.');
     }
-
     return [
         'version' => $version,
         'tag' => $tag,
@@ -107,16 +114,11 @@ function posUpdateCheck(): array
     ];
 }
 
-try {
-    $remoteData = posUpdateCheck();
-} catch (Throwable $e) {
-    $message = 'No fue posible consultar las actualizaciones: ' . $e->getMessage();
-    $messageType = 'error';
-}
+try { $remoteData = posUpdateCheck(); }
+catch (Throwable $e) { $message = 'No fue posible consultar las actualizaciones: ' . $e->getMessage(); $messageType = 'error'; }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['instalar'])) {
     set_time_limit(300);
-
     if (!hash_equals((string) ($_SESSION['pos_update_csrf'] ?? ''), (string) ($_POST['csrf'] ?? ''))) {
         http_response_code(400);
         exit('Solicitud no válida. Recarga la página e inténtalo nuevamente.');
@@ -134,29 +136,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['instalar'])) {
 
         $archiveBytes = posUpdateFetch($remoteData['archive_url'], 50 * 1024 * 1024);
         $tempBase = tempnam(sys_get_temp_dir(), 'pos-update-');
-        if ($tempBase === false) {
-            throw new RuntimeException('No se pudo crear un archivo temporal.');
-        }
+        if ($tempBase === false) throw new RuntimeException('No se pudo crear un archivo temporal.');
         $zipPath = $tempBase . '.zip';
         @unlink($tempBase);
-        if (file_put_contents($zipPath, $archiveBytes, LOCK_EX) === false) {
-            throw new RuntimeException('No se pudo guardar el paquete descargado.');
-        }
+        if (file_put_contents($zipPath, $archiveBytes, LOCK_EX) === false) throw new RuntimeException('No se pudo guardar el paquete descargado.');
         @chmod($zipPath, 0600);
 
         $zip = new ZipArchive();
-        if ($zip->open($zipPath) !== true) {
-            @unlink($zipPath);
-            throw new RuntimeException('El paquete descargado no es un ZIP válido.');
-        }
+        if ($zip->open($zipPath) !== true) throw new RuntimeException('El paquete descargado no es un ZIP válido.');
 
         $stage = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pos-stage-' . bin2hex(random_bytes(8));
         $backup = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pos-backup-' . bin2hex(random_bytes(8));
-        if (!mkdir($stage, 0700) || !mkdir($backup, 0700)) {
-            $zip->close();
-            @unlink($zipPath);
-            throw new RuntimeException('No se pudieron crear las carpetas temporales de instalación y respaldo.');
-        }
+        if (!mkdir($stage, 0700) || !mkdir($backup, 0700)) throw new RuntimeException('No se pudieron crear las carpetas temporales de instalación y respaldo.');
 
         $stagedFiles = [];
         $totalBytes = 0;
@@ -164,48 +155,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['instalar'])) {
         try {
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $entry = $zip->getNameIndex($i);
-                if ($entry === false) {
-                    throw new RuntimeException('El ZIP contiene una entrada ilegible.');
-                }
+                if ($entry === false) throw new RuntimeException('El ZIP contiene una entrada ilegible.');
                 $entry = str_replace('\\', '/', $entry);
-                if (!posUpdateSafePath($entry)) {
-                    throw new RuntimeException('El ZIP contiene una ruta no permitida.');
-                }
+                if (!posUpdateSafePath($entry)) throw new RuntimeException('El ZIP contiene una ruta no permitida.');
                 $parts = explode('/', trim($entry, '/'));
-                if (count($parts) < 2) {
-                    continue;
-                }
-                if ($archiveRoot === null) {
-                    $archiveRoot = $parts[0];
-                }
-                if ($parts[0] !== $archiveRoot) {
-                    throw new RuntimeException('El ZIP tiene una estructura inesperada.');
-                }
+                if (count($parts) < 2) continue;
+                if ($archiveRoot === null) $archiveRoot = $parts[0];
+                if ($parts[0] !== $archiveRoot) throw new RuntimeException('El ZIP tiene una estructura inesperada.');
                 $relative = implode('/', array_slice($parts, 1));
-                if ($relative === '' || posUpdateEndsWith($entry, '/') || posUpdateSkip($relative)) {
-                    continue;
-                }
+                if ($relative === '' || posUpdateEndsWith($entry, '/') || posUpdateSkip($relative)) continue;
                 $stat = $zip->statIndex($i);
                 $size = (int) ($stat['size'] ?? 0);
                 $totalBytes += $size;
-                if ($size > 20 * 1024 * 1024 || $totalBytes > 150 * 1024 * 1024) {
-                    throw new RuntimeException('El paquete excede el tamaño máximo de instalación.');
-                }
+                if ($size > 20 * 1024 * 1024 || $totalBytes > 150 * 1024 * 1024) throw new RuntimeException('El paquete excede el tamaño máximo de instalación.');
                 $stream = $zip->getStream($entry);
-                if ($stream === false) {
-                    throw new RuntimeException('No se pudo leer un archivo del paquete.');
-                }
+                if ($stream === false) throw new RuntimeException('No se pudo leer un archivo del paquete.');
                 $destination = $stage . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
                 $directory = dirname($destination);
-                if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
-                    fclose($stream);
-                    throw new RuntimeException('No se pudo preparar la carpeta temporal.');
-                }
+                if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) { fclose($stream); throw new RuntimeException('No se pudo preparar la carpeta temporal.'); }
                 $output = fopen($destination, 'wb');
-                if ($output === false) {
-                    fclose($stream);
-                    throw new RuntimeException('No se pudo preparar un archivo de actualización.');
-                }
+                if ($output === false) { fclose($stream); throw new RuntimeException('No se pudo preparar un archivo de actualización.'); }
                 stream_copy_to_stream($stream, $output);
                 fclose($stream);
                 fclose($output);
@@ -213,23 +182,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['instalar'])) {
             }
             $zip->close();
             @unlink($zipPath);
-            if (!$stagedFiles) {
-                throw new RuntimeException('El paquete no contiene archivos instalables.');
-            }
+            $zipPath = '';
+            if (!$stagedFiles) throw new RuntimeException('El paquete no contiene archivos instalables.');
 
             foreach ($stagedFiles as $relative) {
                 $target = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
-                if (is_link($target)) {
-                    throw new RuntimeException('Se canceló la actualización: hay un enlace simbólico en el destino.');
-                }
+                if (is_link($target)) throw new RuntimeException('Se canceló la actualización: hay un enlace simbólico en el destino.');
                 if (is_file($target)) {
                     $backupFile = $backup . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
-                    if (!is_dir(dirname($backupFile))) {
-                        mkdir(dirname($backupFile), 0700, true);
-                    }
-                    if (!copy($target, $backupFile)) {
-                        throw new RuntimeException('No se pudo respaldar un archivo existente; no se instaló ningún cambio.');
-                    }
+                    if (!is_dir(dirname($backupFile))) mkdir(dirname($backupFile), 0700, true);
+                    if (!copy($target, $backupFile)) throw new RuntimeException('No se pudo respaldar un archivo existente; no se instaló ningún cambio.');
                 }
             }
 
@@ -238,51 +200,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['instalar'])) {
                 foreach ($stagedFiles as $relative) {
                     $target = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
                     $directory = dirname($target);
-                    if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
-                        throw new RuntimeException('No se pudo crear una carpeta del proyecto.');
-                    }
-                    if (is_link($target) || (file_exists($target) && !is_file($target))) {
-                        throw new RuntimeException('El destino de un archivo no es seguro.');
-                    }
+                    if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) throw new RuntimeException('No se pudo crear una carpeta del proyecto.');
+                    if (is_link($target) || (file_exists($target) && !is_file($target))) throw new RuntimeException('El destino de un archivo no es seguro.');
                     $incoming = $stage . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
                     $temporaryTarget = $target . '.update-' . bin2hex(random_bytes(4));
-                    if (!copy($incoming, $temporaryTarget) || !rename($temporaryTarget, $target)) {
-                        @unlink($temporaryTarget);
-                        throw new RuntimeException('No se pudo reemplazar ' . $relative . '.');
-                    }
+                    if (!copy($incoming, $temporaryTarget) || !rename($temporaryTarget, $target)) { @unlink($temporaryTarget); throw new RuntimeException('No se pudo reemplazar ' . $relative . '.'); }
                     $installed[] = $relative;
                 }
             } catch (Throwable $installError) {
                 foreach (array_reverse($installed) as $relative) {
                     $target = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
                     $backupFile = $backup . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
-                    if (is_file($backupFile)) {
-                        @copy($backupFile, $target);
-                    } else {
-                        @unlink($target);
-                    }
+                    if (is_file($backupFile)) @copy($backupFile, $target); else @unlink($target);
                 }
                 throw $installError;
             }
 
-            $message = 'Actualización instalada correctamente desde el release ' . $remoteData['tag'] . ' (versión ' . $remoteVersion . '). Se conservaron la conexión a la base de datos, .htaccess y los datos de facturas_adjuntas.';
-            $messageType = 'success';
+            // La versión correcta se registra siempre después de una instalación exitosa,
+            // aunque el ZIP entregado no contenga o tenga un version.json incorrecto.
+            posUpdateWriteVersion($versionFile, $remoteVersion, 'stable');
             $localVersion = $remoteVersion;
+
+            $message = 'Actualización instalada correctamente desde el release ' . $remoteData['tag'] . ' (versión ' . $remoteVersion . '). Se conservaron la conexión a la base de datos, .htaccess y facturas_adjuntas.';
+            $messageType = 'success';
         } finally {
-            if (isset($zip) && $zip->status === ZipArchive::ER_OPEN) {
-                $zip->close();
-            }
-            @unlink($zipPath);
+            if ($zip instanceof ZipArchive && $zip->status === ZipArchive::ER_OPEN) $zip->close();
+            if ($zipPath !== '') @unlink($zipPath);
             $removeTree = static function (string $path) use (&$removeTree): void {
-                if (!is_dir($path) || is_link($path)) {
-                    @unlink($path);
-                    return;
-                }
-                foreach (scandir($path) ?: [] as $item) {
-                    if ($item !== '.' && $item !== '..') {
-                        $removeTree($path . DIRECTORY_SEPARATOR . $item);
-                    }
-                }
+                if (!is_dir($path) || is_link($path)) { @unlink($path); return; }
+                foreach (scandir($path) ?: [] as $item) if ($item !== '.' && $item !== '..') $removeTree($path . DIRECTORY_SEPARATOR . $item);
                 @rmdir($path);
             };
             $removeTree($stage);
@@ -294,9 +240,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['instalar'])) {
     }
 }
 
-if (empty($_SESSION['pos_update_csrf'])) {
-    $_SESSION['pos_update_csrf'] = bin2hex(random_bytes(32));
-}
+if (empty($_SESSION['pos_update_csrf'])) $_SESSION['pos_update_csrf'] = bin2hex(random_bytes(32));
 $available = is_array($remoteData) && !empty($remoteData['version']) && version_compare((string) $remoteData['version'], $localVersion, '>');
 $releaseNotes = is_array($remoteData) ? (string) ($remoteData['release_notes'] ?? '') : '';
 ?>
@@ -306,21 +250,7 @@ $releaseNotes = is_array($remoteData) ? (string) ($remoteData['release_notes'] ?
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Actualizaciones | POS System Pro</title>
-    <style>
-        body{font-family:Arial,sans-serif;background:#f5f6fa;color:#202633;margin:0;padding:24px}
-        .card{max-width:680px;margin:6vh auto;background:#fff;padding:30px;border-radius:16px;box-shadow:0 14px 40px rgba(32,38,51,.1)}
-        h1{margin-top:0}
-        .muted{color:#667085}
-        .status{padding:16px;border-radius:10px;background:#eef4ff;margin:20px 0}
-        .status.success{background:#e8f7ed;color:#176b35}
-        .status.error{background:#fff0f0;color:#a12626}
-        .warning{padding:14px;background:#fff8e6;border-radius:10px;line-height:1.5}
-        .button{display:inline-block;border:0;border-radius:8px;padding:12px 18px;background:#2457d6;color:#fff;font-size:15px;text-decoration:none;cursor:pointer}
-        .button:hover{background:#1946b5}
-        .button-back{margin-top:10px;background:#586174}
-        .button-back:hover{background:#424a59}
-        @media(max-width:600px){body{padding:12px}.card{padding:22px}}
-    </style>
+    <style>body{font-family:Arial,sans-serif;background:#f5f6fa;color:#202633;margin:0;padding:24px}.card{max-width:680px;margin:6vh auto;background:#fff;padding:30px;border-radius:16px;box-shadow:0 14px 40px rgba(32,38,51,.1)}h1{margin-top:0}.muted{color:#667085}.status{padding:16px;border-radius:10px;background:#eef4ff;margin:20px 0}.status.success{background:#e8f7ed;color:#176b35}.status.error{background:#fff0f0;color:#a12626}.warning{padding:14px;background:#fff8e6;border-radius:10px;line-height:1.5}.button{display:inline-block;border:0;border-radius:8px;padding:12px 18px;background:#2457d6;color:#fff;font-size:15px;text-decoration:none;cursor:pointer}.button-back{margin-top:10px;background:#586174}@media(max-width:600px){body{padding:12px}.card{padding:22px}}</style>
 </head>
 <body>
 <main class="card">
@@ -328,24 +258,20 @@ $releaseNotes = is_array($remoteData) ? (string) ($remoteData['release_notes'] ?
     <p class="muted">Versión instalada: <strong><?= htmlspecialchars($localVersion, ENT_QUOTES, 'UTF-8') ?></strong></p>
     <?php if ($message !== ''): ?>
         <div class="status <?= htmlspecialchars($messageType, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></div>
-        <?php if ($messageType === 'success'): ?>
-            <a class="button button-back" href="index.php">Volver al sistema</a>
-        <?php endif; ?>
+        <?php if ($messageType === 'success'): ?><a class="button button-back" href="index.php">Volver al sistema</a><?php endif; ?>
     <?php elseif ($available): ?>
-        <div class="status"><strong>Actualización disponible: <?= htmlspecialchars((string) $remoteData['tag'], ENT_QUOTES, 'UTF-8') ?></strong>
-            <?php if ($releaseNotes !== ''): ?><p><?= nl2br(htmlspecialchars($releaseNotes, ENT_QUOTES, 'UTF-8')) ?></p><?php endif; ?>
-        </div>
+        <div class="status"><strong>Actualización disponible: <?= htmlspecialchars((string) $remoteData['tag'], ENT_QUOTES, 'UTF-8') ?></strong><?php if ($releaseNotes !== ''): ?><p><?= nl2br(htmlspecialchars($releaseNotes, ENT_QUOTES, 'UTF-8')) ?></p><?php endif; ?></div>
     <?php else: ?>
         <div class="status">Tu sistema está actualizado<?= is_array($remoteData) ? ' (release ' . htmlspecialchars((string) ($remoteData['tag'] ?? ''), ENT_QUOTES, 'UTF-8') . ')' : '' ?>.</div>
     <?php endif; ?>
-    <p class="warning"><strong>Antes de continuar:</strong> realiza un respaldo de la base de datos y de los archivos del servidor. La actualización reemplaza los archivos de la aplicación, pero conserva la conexión a la base de datos, .htaccess y los datos de facturas_adjuntas.</p>
+    <p class="warning"><strong>Antes de continuar:</strong> realiza un respaldo de la base de datos y de los archivos del servidor.</p>
     <?php if ($available): ?>
-        <form method="post" onsubmit="return confirm('¿Instalar la actualización desde el último release estable? Asegúrate de tener un respaldo reciente de archivos y base de datos.');">
+        <form method="post" onsubmit="return confirm('¿Instalar la actualización desde el último release estable? Asegúrate de tener un respaldo reciente.');">
             <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION['pos_update_csrf'], ENT_QUOTES, 'UTF-8') ?>">
             <button class="button" type="submit" name="instalar" value="1">Descargar e instalar actualización</button>
         </form>
     <?php endif; ?>
-    <p class="muted"><small>Las versiones se toman del último GitHub Release estable y el paquete se descarga desde el ZIP asociado a su tag.</small></p>
+    <p class="muted"><small>Las versiones se toman del último GitHub Release estable.</small></p>
 </main>
 </body>
 </html>
