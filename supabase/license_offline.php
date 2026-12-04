@@ -11,14 +11,14 @@
 function posOfflineEnsureTables(mysqli $conexion)
 {
     mysqli_query($conexion, "CREATE TABLE IF NOT EXISTS licencia_offline_secret (
-        id tinyint unsigned NOT NOT NULL,
+        id tinyint unsigned NOT NULL,
         secret_hex char(64) NOT NULL,
         actualizado_en datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         PRIMARY KEY (id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
     mysqli_query($conexion, "CREATE TABLE IF NOT EXISTS licencia_offline_cache (
-        id tinyint unsigned NOT NOT NULL,
+        id tinyint unsigned NOT NULL,
         installation_id varchar(36) NOT NULL,
         license_type varchar(20) NOT NULL,
         status varchar(20) NOT NULL,
@@ -169,7 +169,7 @@ function posOfflineRead(mysqli $conexion, array $installation)
     $payloadJson = (string) $row['payload'];
     $signature = (string) $row['signature'];
     $payload = json_decode($payloadJson, true);
-    if (!is_array($payload) || !is_string($payloadJson) || !preg_match('/^[0-9a-f]{64}$/i', $signature)) {
+    if (!is_array($payload) || !preg_match('/^[0-9a-f]{64}$/i', $signature)) {
         return null;
     }
 
@@ -225,11 +225,5 @@ function posOfflineClear(mysqli $conexion)
 {
     posOfflineEnsureTables($conexion);
     mysqli_query($conexion, 'DELETE FROM licencia_offline_cache WHERE id = 1');
-}
-
-function posOfflineAddVipSupport(mysqli $conexion)
-{
-    // Intento opcional para instalaciones nuevas o existentes; no modifica licencias.
-    mysqli_query($conexion, "ALTER TABLE licencia_offline_cache MODIFY license_type varchar(20) NOT NULL");
 }
 ?>
