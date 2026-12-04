@@ -9,6 +9,7 @@ if (!isset($conexion)) {
 }
 require_once __DIR__ . '/supabase/license_client.php';
 require_once __DIR__ . '/supabase/license_display.php';
+require_once __DIR__ . '/supabase/license_offline.php';
 require_once __DIR__ . '/supabase/customer_client.php';
 
 $esSolicitudActivacion = isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['activar_licencia']);
@@ -24,6 +25,7 @@ if ($esSolicitudActivacion) {
         if (isset($license['status']) && $license['status'] === 'active') {
             $license['license_type'] = 'annual';
             posSyncLocalLicense($conexion, $installation, $license);
+            posOfflineSave($conexion, $installation, $license);
             echo json_encode(array('status' => 'success', 'message' => 'Licencia anual activa hasta el ' . date('d/m/Y', strtotime($license['expires_at']))));
         } else {
             echo json_encode(array('status' => 'error', 'message' => isset($license['message']) ? $license['message'] : 'La clave no pudo ser activada.'));
@@ -42,12 +44,19 @@ $licenciaActual = null;
 $perfilCliente = array('fullname' => '', 'company' => '');
 $paginaActual = basename(isset($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : '');
 $esLogin = ($paginaActual === 'login.php');
+$modoOffline = false;
 
 try {
     $installation = posLicenseInstallationId($conexion);
     $licenciaActual = posSupabaseLicenseRpc('pos_license_status', array('p_installation_id' => $installation['installation_id']));
     $licenciaActual['license_type'] = posLicenseType($licenciaActual);
     posSyncLocalLicense($conexion, $installation, $licenciaActual);
+
+    if (isset($licenciaActual['status']) && $licenciaActual['status'] === 'active') {
+        posOfflineSave($conexion, $installation, $licenciaActual);
+    } else {
+        posOfflineClear($conexion);
+    }
 
     if ($esLogin) {
         try {
@@ -64,9 +73,24 @@ try {
             : 'El periodo demo finalizó. Ingrese una licencia anual para continuar.';
     }
 } catch (Throwable $e) {
-    error_log('[licencia] ' . $e->getMessage());
-    $bloqueado = true;
-    $mensajeError = 'No se pudo verificar la licencia en línea. Revise la conexión y la configuración del servicio.';
+    error_log('[licencia] No se pudo validar en línea: ' . $e->getMessage());
+
+    try {
+        $installation = isset($installation) ? $installation : posLicenseInstallationId($conexion);
+        $offlineLicense = posOfflineRead($conexion, $installation);
+        if (is_array($offlineLicense)) {
+            $licenciaActual = $offlineLicense;
+            $modoOffline = true;
+            $bloqueado = false;
+        } else {
+            $bloqueado = true;
+            $mensajeError = 'No se pudo verificar la licencia en línea y no existe una caché offline vigente para esta instalación.';
+        }
+    } catch (Throwable $offlineError) {
+        error_log('[licencia] Caché offline inválida: ' . $offlineError->getMessage());
+        $bloqueado = true;
+        $mensajeError = 'No se pudo verificar la licencia en línea ni validar una autorización offline guardada.';
+    }
 }
 
 $esDemoActiva = is_array($licenciaActual) && isset($licenciaActual['status'], $licenciaActual['license_type'])
@@ -77,7 +101,8 @@ if ($esLogin) {
         'fullname' => $perfilCliente['fullname'],
         'company' => $perfilCliente['company'],
         'demo' => $esDemoActiva,
-        'remainingDays' => isset($licenciaActual['remaining_days']) ? max(0, (int) $licenciaActual['remaining_days']) : null
+        'remainingDays' => isset($licenciaActual['remaining_days']) ? max(0, (int) $licenciaActual['remaining_days']) : null,
+        'offline' => $modoOffline
     );
 
     register_shutdown_function(function () use ($datosLogin) {
@@ -85,7 +110,7 @@ if ($esLogin) {
         if ($json === false) {
             return;
         }
-        echo '<script>(function(){var d=' . $json . ';var logo=document.querySelector(".logo-text");if(d.company&&logo){var c=document.createElement("div");c.textContent="Empresa: "+d.company;c.style.cssText="margin-top:4px;font-size:12px;font-weight:600;color:#cbd5e1;text-align:center;";logo.appendChild(c);}if(d.fullname&&logo){logo.title=d.fullname;}})();</script>';
+        echo '<script>(function(){var d=' . $json . ';var logo=document.querySelector(".logo-text");if(d.company&&logo){var c=document.createElement("div");c.textContent="Empresa: "+d.company;c.style.cssText="margin-top:8px;font-size:.72rem;color:#94a3b8";logo.insertAdjacentElement("afterend",c);}var logoText=document.querySelector(".logo-text");if(d.fullname&&logoText){logoText.title=d.fullname;}})();</script>';
     });
 }
 
