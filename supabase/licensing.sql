@@ -12,6 +12,20 @@ create table if not exists public.pos_installations (
     updated_at timestamptz not null default now()
 );
 
+-- Compatibilidad para una tabla existente creada con vencimiento obligatorio.
+do $$
+begin
+    alter table public.pos_installations alter column expires_at drop not null;
+exception
+    when undefined_column then null;
+end;
+$$;
+
+alter table public.pos_installations drop constraint if exists pos_installations_license_type_check;
+alter table public.pos_installations
+    add constraint pos_installations_license_type_check
+    check (license_type in ('demo', 'annual', 'vip'));
+
 create table if not exists public.pos_license_keys (
     key_hash text primary key check (key_hash ~ '^[0-9a-f]{64}$'),
     is_active boolean not null default true,
@@ -25,6 +39,7 @@ alter table public.pos_license_keys enable row level security;
 revoke all on public.pos_installations from public, anon, authenticated;
 revoke all on public.pos_license_keys from public, anon, authenticated;
 
+-- Consulta/crea el periodo demo una sola vez por instalación. No se reinicia al vencer.
 create or replace function public.pos_license_status(p_installation_id uuid)
 returns jsonb
 language plpgsql
@@ -49,7 +64,8 @@ begin
     return jsonb_build_object(
         'status', case
             when v_installation.status <> 'active' then 'suspended'
-            when v_installation.expires_at is not null and v_installation.expires_at <= now() then 'expired'
+            when v_installation.expires_at is not null
+                 and v_installation.expires_at <= now() then 'expired'
             else 'active'
         end,
         'license_type', v_installation.license_type,
@@ -57,12 +73,15 @@ begin
         'expires_at', v_installation.expires_at,
         'remaining_days', case
             when v_installation.expires_at is null then null
-            else greatest(0, ceil(extract(epoch from (v_installation.expires_at - now())) / 86400)::integer)
+            else greatest(0, ceil(extract(epoch from (
+                v_installation.expires_at - now()
+            )) / 86400)::integer)
         end
     );
 end;
 $$;
 
+-- Cada clave aleatoria de 256 bits se consume una sola vez y queda ligada a una instalación.
 create or replace function public.pos_activate_annual_license(
     p_installation_id uuid,
     p_activation_key text
@@ -78,11 +97,18 @@ declare
     v_installation public.pos_installations%rowtype;
 begin
     if p_installation_id is null or p_activation_key is null
-       or length(trim(p_activation_key)) < 32 or length(trim(p_activation_key)) > 256 then
-        return jsonb_build_object('status', 'invalid_key', 'message', 'La clave de licencia no es válida.');
+       or length(trim(p_activation_key)) < 32
+       or length(trim(p_activation_key)) > 256 then
+        return jsonb_build_object(
+            'status', 'invalid_key',
+            'message', 'La clave de licencia no es válida.'
+        );
     end if;
 
-    v_key_hash := encode(extensions.digest(upper(trim(p_activation_key)), 'sha256'), 'hex');
+    v_key_hash := encode(
+        extensions.digest(upper(trim(p_activation_key)), 'sha256'),
+        'hex'
+    );
 
     select * into v_key
     from public.pos_license_keys
@@ -90,15 +116,30 @@ begin
     for update;
 
     if not found or not v_key.is_active then
-        return jsonb_build_object('status', 'invalid_key', 'message', 'La clave de licencia no es válida.');
-    end;
-
-    if v_key.activated_by is not null and v_key.activated_by <> p_installation_id then
-        return jsonb_build_object('status', 'key_used', 'message', 'Esta clave ya fue utilizada en otra instalación.');
+        return jsonb_build_object(
+            'status', 'invalid_key',
+            'message', 'La clave de licencia no es válida.'
+        );
     end if;
 
-    insert into public.pos_installations (installation_id, license_type, expires_at)
-    values (p_installation_id, 'annual', now() + interval '1 year')
+    if v_key.activated_by is not null
+       and v_key.activated_by <> p_installation_id then
+        return jsonb_build_object(
+            'status', 'key_used',
+            'message', 'Esta clave ya fue utilizada en otra instalación.'
+        );
+    end if;
+
+    insert into public.pos_installations (
+        installation_id,
+        license_type,
+        expires_at
+    )
+    values (
+        p_installation_id,
+        'annual',
+        now() + interval '1 year'
+    )
     on conflict (installation_id) do nothing;
 
     select * into v_installation
@@ -108,10 +149,21 @@ begin
 
     if v_key.activated_by = p_installation_id then
         return jsonb_build_object(
-            'status', case when v_installation.status = 'active' and (v_installation.expires_at is null or v_installation.expires_at > now()) then 'active' else 'expired' end,
+            'status', case
+                when v_installation.status = 'active'
+                     and (v_installation.expires_at is null
+                          or v_installation.expires_at > now())
+                then 'active'
+                else 'expired'
+            end,
             'license_type', v_installation.license_type,
             'expires_at', v_installation.expires_at,
-            'remaining_days', case when v_installation.expires_at is null then null else greatest(0, ceil(extract(epoch from (v_installation.expires_at - now())) / 86400)::integer) end
+            'remaining_days', case
+                when v_installation.expires_at is null then null
+                else greatest(0, ceil(extract(epoch from (
+                    v_installation.expires_at - now()
+                )) / 86400)::integer)
+            end
         );
     end if;
 
@@ -136,7 +188,9 @@ begin
         'status', 'active',
         'license_type', v_installation.license_type,
         'expires_at', v_installation.expires_at,
-        'remaining_days', greatest(0, ceil(extract(epoch from (v_installation.expires_at - now())) / 86400)::integer)
+        'remaining_days', greatest(0, ceil(extract(epoch from (
+            v_installation.expires_at - now()
+        )) / 86400)::integer)
     );
 end;
 $$;
