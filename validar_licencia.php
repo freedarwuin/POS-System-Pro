@@ -85,7 +85,7 @@ if ($esLogin) {
         if ($json === false) {
             return;
         }
-        echo '<script>(function(){var d=' . $json . ';var logo=document.querySelector(".logo-text");if(d.company&&logo){var c=document.createElement("div");c.textContent=d.company;c.style.cssText="margin-top:4px;font-size:12px;font-weight:600;color:#cbd5e1;text-align:center;";logo.appendChild(c);}if(d.fullname&&logo){logo.title=d.fullname;}})();</script>';
+        echo '<script>(function(){var d=' . $json . ';var logo=document.querySelector(".logo-text");if(d.company&&logo){var c=document.createElement("div");c.textContent="Empresa: "+d.company;c.style.cssText="margin-top:4px;font-size:12px;font-weight:600;color:#cbd5e1;text-align:center;";logo.appendChild(c);}if(d.fullname&&logo){logo.title=d.fullname;}})();</script>';
     });
 }
 

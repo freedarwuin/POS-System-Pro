@@ -1,0 +1,165 @@
+:root {
+  --pos-primary: #2563eb;
+  --pos-primary-hover: #1d4ed8;
+  --pos-success: #10b981;
+  --pos-warning: #f59e0b;
+  --pos-danger: #ef4444;
+  --pos-info: #0ea5e9;
+  --pos-bg: #f8fafc;
+  --pos-surface: #ffffff;
+  --pos-text: #334155;
+  --pos-muted: #64748b;
+  --pos-border: #e2e8f0;
+  --pos-sidebar: #1e283c;
+  --pos-radius-sm: 8px;
+  --pos-radius-md: 12px;
+  --pos-radius-lg: 16px;
+  --pos-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.pos-theme,
+.pos-theme * { box-sizing: border-box; }
+
+.pos-theme body,
+body.pos-theme {
+  background: var(--pos-bg);
+  color: var(--pos-text);
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+.pos-theme .pos-card,
+.pos-card {
+  background: var(--pos-surface);
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-lg);
+  box-shadow: var(--pos-shadow);
+}
+
+.pos-theme table,
+table.pos-table,
+.pos-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--pos-surface);
+}
+
+.pos-theme table th,
+table.pos-table th,
+.pos-table th {
+  padding: 14px 16px;
+  background: #f1f5f9;
+  border-bottom: 1px solid var(--pos-border);
+  color: var(--pos-muted);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.pos-theme table td,
+table.pos-table td,
+.pos-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--pos-border);
+  font-size: 14px;
+}
+
+.pos-theme table tbody tr:hover,
+table.pos-table tbody tr:hover,
+.pos-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.pos-theme input:not([type="checkbox"]):not([type="radio"]),
+.pos-theme select,
+.pos-theme textarea,
+.pos-input,
+.pos-select {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-sm);
+  background: var(--pos-surface);
+  color: var(--pos-text);
+  font: inherit;
+  outline: none;
+}
+
+.pos-theme input:focus,
+.pos-theme select:focus,
+.pos-theme textarea:focus,
+.pos-input:focus,
+.pos-select:focus {
+  border-color: var(--pos-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.pos-theme button,
+.pos-theme .btn,
+.pos-btn {
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: var(--pos-radius-sm);
+  background: var(--pos-primary);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: 0.18s ease;
+}
+
+.pos-theme button:hover,
+.pos-theme .btn:hover,
+.pos-btn:hover {
+  background: var(--pos-primary-hover);
+  transform: translateY(-1px);
+}
+
+.pos-btn--success { background: var(--pos-success); }
+.pos-btn--warning { background: var(--pos-warning); }
+.pos-btn--danger { background: var(--pos-danger); }
+.pos-btn--secondary { background: #e2e8f0; color: #334155; }
+
+.pos-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.pos-badge--success { background: #dcfce7; color: #166534; }
+.pos-badge--warning { background: #fef3c7; color: #92400e; }
+.pos-badge--danger { background: #fee2e2; color: #991b1b; }
+
+.pos-modal,
+.modal-overlay {
+  backdrop-filter: blur(6px);
+}
+
+.pos-modal__content,
+.modal-box {
+  border: 1px solid var(--pos-border);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+}
+
+@media (max-width: 900px) {
+  .pos-theme table,
+  table.pos-table,
+  .pos-table { display: block; overflow-x: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-theme *,
+  .pos-theme *::before,
+  .pos-theme *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

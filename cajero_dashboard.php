@@ -150,7 +150,8 @@ $datos_turno = mysqli_fetch_assoc($query_turno);
         <h3><i class="fa-solid fa-user-gear" style="color: var(--accent-red);"></i> Mi Perfil</h3>
         <p style="color: #a1a1aa; font-size: 0.85rem; margin-bottom: 25px;">Puedes actualizar tus credenciales directamente sin contactar al administrador.</p>
         
-        <form action="procesar_perfil.php" method="POST">
+        <form action="procesar_turno.php" method="POST">
+            <input type="hidden" name="accion" value="actualizar_perfil">
             <div class="form-group">
                 <label>Nombre de Usuario</label>
                 <input type="text" name="cambiar_usuario" class="input-field" value="<?php echo htmlspecialchars($usuario_actual); ?>" required>
