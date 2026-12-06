@@ -8,6 +8,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 }
 
 $root = dirname(__DIR__);
+$installDir = __DIR__;
 $lockFile = $root . DIRECTORY_SEPARATOR . '.pos-installed';
 $schemaFile = $root . DIRECTORY_SEPARATOR . 'puntodeventa_instalacion.sql';
 $errors = [];
@@ -93,6 +94,19 @@ function installDatabase(mysqli $db, $databaseName, $schemaFile)
     $db->set_charset('utf8mb4');
 }
 
+function removeInstallerFiles($installDir)
+{
+    // Borrar solo los archivos que pertenecen al instalador; nunca eliminar
+    // archivos desconocidos que alguien pudiera guardar en esta carpeta.
+    foreach (['index.php', '.htaccess', 'LEEME.md'] as $file) {
+        $path = $installDir . DIRECTORY_SEPARATOR . $file;
+        if (is_file($path) && !@unlink($path)) {
+            return false;
+        }
+    }
+    return @rmdir($installDir);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !is_file($lockFile)) {
     $requirements = installRequirements();
     if ($requirements) {
@@ -176,6 +190,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !is_file($lockFile)) {
                         }
                         @chmod($lockFile, 0640);
                         $success = true;
+                        $installerRemoved = removeInstallerFiles($installDir);
                     } catch (Throwable $exception) {
                         $errors[] = $exception->getMessage();
                     }
@@ -205,7 +220,7 @@ $installed = is_file($lockFile);
     <p class="muted">Asistente de instalación inicial. Antes de continuar, respalda cualquier dato importante.</p>
 
     <?php if ($success): ?>
-        <div class="notice success"><strong>¡Instalación completada!</strong><br>Se importó el esquema, se creó el administrador y se guardó conexion.php. Por seguridad, elimina o renombra ahora la carpeta <b>instal</b>.</div>
+        <div class="notice success"><strong>¡Instalación completada!</strong><br>Se importó el esquema, se creó el administrador y se guardó conexion.php. <?php if ($installerRemoved): ?>La carpeta <b>instal</b> se eliminó automáticamente por seguridad.<?php else: ?>No se pudo eliminar la carpeta <b>instal</b> automáticamente; elimínala manualmente antes de publicar el sitio.<?php endif; ?></div>
         <p>Ya puedes <a href="../login.php">abrir el inicio de sesión</a> con el usuario administrador que acabas de configurar.</p>
     <?php elseif ($installed): ?>
         <div class="notice success"><strong>Este sistema ya está instalado.</strong><br>El instalador está bloqueado. No elimines <code>.pos-installed</code> si la aplicación está en uso.</div>
