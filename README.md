@@ -67,7 +67,7 @@ Aplicación web de punto de venta desarrollada en PHP, con MySQL/MariaDB como ba
 - Estadísticas de ventas y tendencias.
 - Productos más vendidos.
 - Indicadores de créditos y existencias bajas.
-- Resumenes de caja y operación diaria.
+- Resúmenes de caja y operación diaria.
 
 ### Administración y seguridad
 
@@ -343,7 +343,20 @@ Consulte [Respaldos automáticos](docs/respaldos-automaticos.md).
 
 ## Autor y estado del repositorio
 
-**Autor:** freedarwuin
+**Autor del repositorio:** [freedarwuin](https://github.com/freed arwuin)
+
+### Colaboradores
+
+Colaboradores que GitHub muestra para este repositorio y sus contribuciones registradas. La barra visual compara el número de contribuciones con el valor más alto de esta lista; no representa horas trabajadas ni una evaluación de la calidad del trabajo.
+
+| Colaborador | Contribuciones registradas | Barra relativa |
+|---|---:|---|
+| [freedarwuin](https://github.com/freedarwuin) | 73 | `██████████` 100% |
+| [LTGuason](https://github.com/LTGuason) | 68 | `█████████░` 93% |
+| [CRONO-VISOR](https://github.com/CRONO-VISOR) | 52 | `███████░░░` 71% |
+| [chiru58](https://github.com/chiru58) | 13 | `██░░░░░░░░` 18% |
+
+> Los conteos de contribuciones los proporciona GitHub y pueden cambiar con el tiempo. Para atribuir tareas o módulos concretos, consulta el [historial de commits](https://github.com/freedarwuin/POS-System-Pro/commits/feature/licencias-supabase/) de cada colaborador; el conteo por sí solo no permite determinar qué función implementó cada persona.
 
 - [Repositorio](https://github.com/freedarwuin/POS-System-Pro)
 - [Rama feature/licencias-supabase](https://github.com/freedarwuin/POS-System-Pro/tree/feature/licencias-supabase)
