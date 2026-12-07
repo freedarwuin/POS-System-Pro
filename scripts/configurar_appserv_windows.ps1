@@ -110,7 +110,7 @@ $ApacheConfPath = Select-ConfigFile $ApacheConfPath 'httpd.conf' 'httpd.conf act
 
 Write-Host ''
 Write-Host 'El script preparará PHP y Apache para POS System Pro.'
-$supabaseUrl = (Read-Host 'URL del proyecto Supabase (https://<proyecto>.supabase.co)').Trim()
+$supabaseUrl = (Read-Host 'URL del proyecto Supabase (https://rjvlflraaslbgkggtyhn.supabase.co)').Trim()
 $supabaseKey = (Read-Host 'Clave publicable de Supabase (no introduzcas una clave secret/service_role)').Trim()
 if ($supabaseUrl -notmatch '^https://[^\s"<>]+$') {
     throw 'La URL debe comenzar con https:// y no puede contener espacios ni comillas.'
