@@ -11,17 +11,19 @@ $schemaFile = $root . DIRECTORY_SEPARATOR . 'puntodeventa_instalacion.sql';
 if (is_file($configFile) || is_file($lockFile)) {
     http_response_code(200);
     ?><!doctype html>
-    <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>POS System Pro instalado</title></head>
-    <body><main><h1>POS System Pro ya está instalado</h1><p>Se encontró <code>conexion.php</code> o el bloqueo de instalación. El instalador no realizará cambios.</p><p><a href="../login.php">Ir al inicio de sesión</a></p></main></body></html><?php
+    <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>POS System Pro instalado</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font:16px/1.6 Inter,Arial,sans-serif;color:#fff;background:#09090b url('../Imagenes/8.jpeg') center/cover fixed}body:before{content:"";position:fixed;inset:0;background:linear-gradient(120deg,rgba(3,7,18,.88),rgba(3,7,18,.65));}main{position:relative;width:min(560px,100%);padding:38px;border:1px solid #ffffff2b;border-radius:26px;background:rgba(8,8,14,.91);box-shadow:0 24px 80px #0008;text-align:center;backdrop-filter:blur(16px)}.icon{width:64px;height:64px;margin:0 auto 18px;display:grid;place-items:center;border-radius:20px;background:#e11d48;font-size:26px}h1{margin:0 0 12px;font-size:27px}p{color:#cbd5e1}.btn{display:inline-flex;align-items:center;gap:9px;margin-top:12px;padding:12px 18px;border-radius:12px;background:#e11d48;color:white;text-decoration:none;font-weight:700}.btn:hover{background:#be123c}</style></head><body><main><div class="icon"><i class="fa-solid fa-shield-halved"></i></div><h1>POS System Pro ya está instalado</h1><p>Se encontró <code>conexion.php</code> o el bloqueo de instalación. El instalador no realizará cambios.</p><a class="btn" href="../login.php"><i class="fa-solid fa-right-to-bracket"></i> Ir al inicio de sesión</a></main></body></html><?php
     exit;
 }
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
-mysqli_report(MYSQLI_REPORT_OFF);
+if (extension_loaded('mysqli')) {
+    mysqli_report(MYSQLI_REPORT_OFF);
+}
 $errors = [];
 $success = false;
+$installerRemoved = false;
 
 if (empty($_SESSION['pos_install_csrf'])) {
     $_SESSION['pos_install_csrf'] = bin2hex(random_bytes(32));
@@ -30,6 +32,18 @@ if (empty($_SESSION['pos_install_csrf'])) {
 function installEscape($value)
 {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+}
+
+/** Elimina únicamente los archivos conocidos del instalador; conserva cualquier archivo ajeno. */
+function removeInstallerDirectory($installDir)
+{
+    foreach (['index.php', 'README.md'] as $file) {
+        $path = $installDir . DIRECTORY_SEPARATOR . $file;
+        if (is_file($path) && !@unlink($path)) {
+            return false;
+        }
+    }
+    return @rmdir($installDir);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -137,11 +151,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     if (file_put_contents($tmpFile, $config, LOCK_EX) === false || !@rename($tmpFile, $configFile)) {
                                         @unlink($tmpFile);
                                         $errors[] = 'La base de datos se creó, pero no se pudo guardar conexion.php. Revisa los permisos de la carpeta raíz.';
+                                    } elseif (file_put_contents($lockFile, 'Instalado ' . date(DATE_ATOM) . PHP_EOL, LOCK_EX) === false) {
+                                        $errors[] = 'Se generó conexion.php, pero no se pudo guardar el bloqueo de instalación. El instalador permanecerá bloqueado por conexion.php; crea .pos-installed manualmente.';
+                                        @chmod($configFile, 0640);
                                     } else {
                                         @chmod($configFile, 0640);
-                                        @file_put_contents($lockFile, 'Instalado ' . date(DATE_ATOM) . PHP_EOL, LOCK_EX);
                                         @chmod($lockFile, 0640);
                                         $success = true;
+                                        // Se intenta borrar solo tras completar configuración y bloqueo.
+                                        $installerRemoved = removeInstallerDirectory(__DIR__);
                                     }
                                 }
                             }
@@ -160,32 +178,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Instalación | POS System Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        *{box-sizing:border-box}body{font:16px/1.5 Arial,sans-serif;background:#f1f5f9;color:#172033;margin:0;padding:24px}main{max-width:760px;margin:4vh auto;background:#fff;padding:30px;border-radius:16px;box-shadow:0 12px 36px #17203318}h1{margin-top:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:flex;flex-direction:column;gap:5px}.field input{padding:10px;border:1px solid #cbd5e1;border-radius:7px}.wide{grid-column:1/-1}button{margin-top:20px;padding:12px 18px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-weight:bold;cursor:pointer}.notice{padding:12px 16px;border-radius:8px;margin:16px 0}.error{background:#fee2e2;color:#991b1b}.success{background:#dcfce7;color:#166534}.muted{color:#64748b;font-size:.95em}@media(max-width:600px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}}
+        :root{--accent:#e11d48;--accent-hover:#be123c;--text:#fff;--muted:#cbd5e1}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:32px 18px;display:flex;align-items:center;justify-content:center;font:15px/1.55 Inter,Arial,sans-serif;color:var(--text);background:#09090b url('../Imagenes/8.jpeg') center/cover fixed}body:before{content:"";position:fixed;inset:0;background:linear-gradient(120deg,rgba(3,7,18,.86),rgba(3,7,18,.67));pointer-events:none}.installer{position:relative;width:min(880px,100%);padding:clamp(24px,5vw,46px);border:1px solid rgba(255,255,255,.16);border-radius:28px;background:rgba(8,8,14,.93);box-shadow:0 28px 90px rgba(0,0,0,.5);backdrop-filter:blur(18px)}.brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}.brand-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:var(--accent);box-shadow:0 12px 30px rgba(225,29,72,.3);font-size:20px}.brand-name{font-size:1.35rem;font-weight:800;letter-spacing:-.5px}.brand-name span{color:var(--accent)}.eyebrow{margin:0 0 7px;color:#fb7185;font-size:.73rem;font-weight:800;letter-spacing:2px;text-transform:uppercase}h1{margin:0 0 10px;font-size:clamp(1.7rem,4vw,2.4rem);letter-spacing:-1px}.intro{max-width:680px;margin:0 0 25px;color:var(--muted)}.section-title{grid-column:1/-1;margin:8px 0 -3px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.12);font-size:.82rem;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#e2e8f0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.field{display:flex;flex-direction:column;gap:7px}.wide{grid-column:1/-1}.field label{font-size:.75rem;font-weight:700;letter-spacing:.5px;color:#cbd5e1}.field input{width:100%;min-height:46px;padding:11px 13px;border:1px solid rgba(255,255,255,.18);border-radius:11px;background:rgba(255,255,255,.075);color:#fff;font:inherit;outline:none;transition:.2s}.field input:focus{border-color:var(--accent);background:rgba(255,255,255,.11);box-shadow:0 0 0 3px rgba(225,29,72,.2)}.hint{margin:0;color:#94a3b8;font-size:.8rem}.button{display:inline-flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;margin-top:22px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-weight:800;cursor:pointer;transition:.2s}.button:hover{background:var(--accent-hover);transform:translateY(-1px)}.notice{margin:18px 0;padding:14px 16px;border:1px solid transparent;border-radius:12px}.error{border-color:#f8717180;background:rgba(127,29,29,.35);color:#fecaca}.success{border-color:#4ade8080;background:rgba(20,83,45,.4);color:#dcfce7}.notice ul{margin:8px 0 0;padding-left:22px}.success-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}.link-button{display:inline-flex;align-items:center;gap:9px;padding:12px 17px;border-radius:11px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700}.security-note{margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,.12);color:#94a3b8;font-size:.8rem}.badge{display:inline-flex;gap:7px;align-items:center;color:#cbd5e1;font-size:.78rem}.badge i{color:#4ade80}@media(max-width:600px){body{padding:15px}.installer{padding:24px 19px;border-radius:20px}.grid{grid-template-columns:1fr}.wide,.section-title{grid-column:auto}.brand{margin-bottom:20px}}
     </style>
 </head>
-<body><main>
-    <h1>Instalación de POS System Pro</h1>
+<body><main class="installer">
+    <div class="brand"><div class="brand-icon"><i class="fa-solid fa-cash-register"></i></div><div class="brand-name">POS <span>SystemPro</span></div></div>
+    <p class="eyebrow">Asistente de configuración</p>
+    <h1>Instala tu punto de venta</h1>
     <?php if ($success): ?>
-        <div class="notice success"><strong>¡Instalación completada!</strong> Se importó el esquema, se creó el administrador y se generó <code>conexion.php</code>.</div>
-        <p><a href="../login.php">Ir al inicio de sesión</a></p>
+        <div class="notice success"><strong><i class="fa-solid fa-circle-check"></i> ¡Instalación completada!</strong><br>Se importó el esquema, se creó el administrador y se generó <code>conexion.php</code>.<br><?php if ($installerRemoved): ?>La carpeta <code>install</code> se eliminó automáticamente por seguridad.<?php else: ?>No se pudo eliminar la carpeta <code>install</code>; elimínala manualmente antes de publicar el sitio.<?php endif; ?></div>
+        <div class="success-actions"><a class="link-button" href="../login.php"><i class="fa-solid fa-right-to-bracket"></i> Ir al inicio de sesión</a></div>
     <?php else: ?>
-        <p class="muted">Configura la conexión a MySQL/MariaDB. Se requiere una base de datos nueva o vacía; el instalador no modifica bases que ya tengan tablas.</p>
+        <p class="intro">Conecta POS System Pro con MySQL/MariaDB y crea la cuenta administradora. Para proteger tus datos, selecciona una base nueva o vacía; el instalador no modifica bases que ya tengan tablas.</p>
+        <div class="badge"><i class="fa-solid fa-shield-halved"></i> Conexión segura · contraseña de administrador cifrada</div>
         <?php if ($errors): ?><div class="notice error"><strong>No se pudo completar la instalación:</strong><ul><?php foreach ($errors as $error): ?><li><?= installEscape($error) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
         <form method="post" autocomplete="off">
             <input type="hidden" name="csrf" value="<?= installEscape($_SESSION['pos_install_csrf']) ?>">
             <div class="grid">
+                <div class="section-title">Conexión a la base de datos</div>
                 <div class="field"><label for="host">Servidor MySQL</label><input id="host" name="host" required value="<?= installEscape($_POST['host'] ?? 'localhost') ?>"></div>
                 <div class="field"><label for="port">Puerto</label><input id="port" name="port" required value="<?= installEscape($_POST['port'] ?? '3306') ?>"></div>
                 <div class="field"><label for="db_user">Usuario MySQL</label><input id="db_user" name="db_user" required value="<?= installEscape($_POST['db_user'] ?? '') ?>"></div>
-                <div class="field"><label for="db_pass">Contraseña MySQL</label><input id="db_pass" name="db_pass" type="password" value=""></div>
+                <div class="field"><label for="db_pass">Contraseña MySQL</label><input id="db_pass" name="db_pass" type="password" value="" autocomplete="new-password"></div>
                 <div class="field wide"><label for="db_name">Nombre de la base de datos</label><input id="db_name" name="db_name" required value="<?= installEscape($_POST['db_name'] ?? 'puntodeventa') ?>"></div>
+                <div class="section-title">Cuenta administradora</div>
                 <div class="field"><label for="admin_user">Usuario administrador</label><input id="admin_user" name="admin_user" required maxlength="50" value="<?= installEscape($_POST['admin_user'] ?? 'admin') ?>"></div>
-                <div class="field"><label for="admin_name">Nombre del administrador</label><input id="admin_name" name="admin_name" required maxlength="100" value="<?= installEscape($_POST['admin_name'] ?? 'Administrador') ?>"></div>
-                <div class="field wide"><label for="admin_pass">Contraseña del administrador (mínimo 12 caracteres)</label><input id="admin_pass" name="admin_pass" type="password" required minlength="12" autocomplete="new-password"></div>
+                <div class="field"><label for="admin_name">Nombre</label><input id="admin_name" name="admin_name" required maxlength="100" value="<?= installEscape($_POST['admin_name'] ?? 'Administrador') ?>"></div>
+                <div class="field wide"><label for="admin_pass">Contraseña (mínimo 12 caracteres)</label><input id="admin_pass" name="admin_pass" type="password" required minlength="12" autocomplete="new-password"><p class="hint">Usa una contraseña única y difícil de adivinar.</p></div>
             </div>
-            <button type="submit">Probar conexión e instalar</button>
+            <button class="button" type="submit"><i class="fa-solid fa-wand-magic-sparkles"></i> Probar conexión e instalar</button>
         </form>
+        <p class="security-note"><i class="fa-solid fa-circle-info"></i> El usuario MySQL necesita permisos para crear bases de datos y tablas. Al finalizar se intentará eliminar esta carpeta de instalación.</p>
     <?php endif; ?>
 </main></body>
 </html>
