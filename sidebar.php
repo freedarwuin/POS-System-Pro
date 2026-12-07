@@ -23,6 +23,17 @@ function pos_sidebar_link(string $current_page, array $pages, string $href, stri
 ?>
 <link rel="stylesheet" href="sidebar.css">
 <link rel="stylesheet" href="pos-theme.css">
+<link rel="stylesheet" href="assets/theme-switcher.css">
+<script>
+(() => {
+    const key = 'pos-theme';
+    const stored = localStorage.getItem(key) || 'system';
+    const resolved = stored === 'system'
+        ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        : stored;
+    document.documentElement.dataset.posTheme = resolved;
+})();
+</script>
 
 <button class="pos-sidebar__toggle" type="button" aria-label="Abrir menú de navegación"
         aria-controls="pos-sidebar" aria-expanded="false" id="pos-sidebar-toggle">
@@ -49,6 +60,16 @@ function pos_sidebar_link(string $current_page, array $pages, string $href, stri
             <span class="pos-sidebar__icon" aria-hidden="true">🚪</span><span>Salir</span>
         </a>
     </nav>
+
+    <section class="pos-theme-switcher" aria-label="Selector de tema">
+        <span class="pos-theme-switcher__label">TEMA</span>
+        <select id="pos-theme-select" class="pos-theme-switcher__select" aria-label="Elegir tema">
+            <option value="light">Claro</option>
+            <option value="dark">Oscuro</option>
+            <option value="system">Sistema</option>
+        </select>
+    </section>
+
     <?php if ($licenseDisplay !== null): ?>
         <section class="pos-license-badge pos-license-badge--<?= htmlspecialchars($licenseDisplay['type'], ENT_QUOTES, 'UTF-8') ?>" aria-label="Estado de licencia">
             <span class="pos-license-badge__caption">LICENCIA</span>
@@ -80,6 +101,7 @@ if ($current_page === 'configuracion.php' && ($_SESSION['rol'] ?? '') === 'Admin
     }
 }
 ?>
+<script src="assets/theme-switcher.js"></script>
 <script>
 (() => {
     document.body.classList.add('pos-theme');
